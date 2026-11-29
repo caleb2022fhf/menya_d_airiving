@@ -106,7 +106,6 @@ button:disabled {
     margin-top: 15px;
     padding: 13px;
     border-radius: 9px;
-    display: none;
     line-height: 1.5;
 }
 
@@ -136,7 +135,7 @@ button:disabled {
     background: #26354c;
     border-radius: 20px;
     overflow: hidden;
-    margin: 15px 0 25px;
+    margin: 15px 0 10px;
 }
 
 .progress-fill {
@@ -144,6 +143,39 @@ button:disabled {
     width: 0%;
     background: #00c8ff;
     transition: width .3s;
+}
+
+.progress-caption {
+    color: #94a3b8;
+    font-size: 13px;
+}
+
+.timer-box {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    background: #080d18;
+    border: 1px solid #26354c;
+    border-radius: 12px;
+    margin-bottom: 24px;
+}
+
+.timer-label {
+    color: #94a3b8;
+    font-size: 13px;
+}
+
+.timer {
+    font-size: 25px;
+    font-weight: 800;
+    color: #00c8ff;
+    font-variant-numeric: tabular-nums;
+}
+
+.timer.warning {
+    color: #fb7185;
 }
 
 .question-number {
@@ -167,6 +199,8 @@ button:disabled {
 }
 
 .option {
+    display: flex;
+    align-items: flex-start;
     background: #18263b;
     border: 1px solid #334155;
     border-radius: 11px;
@@ -186,37 +220,17 @@ button:disabled {
 
 .option input {
     width: auto;
-    margin: 0 10px 0 0;
+    margin: 3px 12px 0 0;
+    flex-shrink: 0;
 }
 
-.feedback {
-    padding: 16px;
-    border-radius: 10px;
-    margin-bottom: 18px;
-    line-height: 1.6;
+.option input:disabled {
+    cursor: not-allowed;
 }
 
-.feedback.correct {
-    background: #123b30;
-    border: 1px solid #16845f;
-}
-
-.feedback.wrong {
-    background: #451b25;
-    border: 1px solid #a43b50;
-}
-
-.secondary {
-    background: #7865ff;
-    color: white;
-    margin-top: 10px;
-}
-
-.logout {
-    background: transparent;
-    border: 1px solid #475569;
-    color: #cbd5e1;
-    margin-top: 12px;
+.option.disabled {
+    cursor: not-allowed;
+    opacity: .75;
 }
 
 .footer {
@@ -224,6 +238,46 @@ button:disabled {
     color: #64748b;
     font-size: 12px;
     margin-top: 25px;
+}
+
+.result-score {
+    font-size: 54px;
+    font-weight: 900;
+    color: #00c8ff;
+    text-align: center;
+    margin: 25px 0;
+}
+
+.result-details {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin: 20px 0;
+}
+
+.result-item {
+    padding: 18px;
+    border-radius: 12px;
+    background: #080d18;
+    text-align: center;
+}
+
+.result-item strong {
+    display: block;
+    font-size: 25px;
+    margin-bottom: 7px;
+}
+
+.result-item span {
+    color: #94a3b8;
+    font-size: 13px;
+}
+
+.logout {
+    background: transparent;
+    border: 1px solid #475569;
+    color: #cbd5e1;
+    margin-top: 12px;
 }
 
 @media(max-width: 500px) {
@@ -237,6 +291,10 @@ button:disabled {
 
     .question-text {
         font-size: 18px;
+    }
+
+    .result-score {
+        font-size: 43px;
     }
 }
 </style>
@@ -276,7 +334,7 @@ button:disabled {
 
         </form>
 
-        <div id="loginMessage" class="message"></div>
+        <div id="loginMessage" class="message hidden"></div>
 
     </section>
 
@@ -290,37 +348,90 @@ button:disabled {
                 <span id="cycleInfo">Cycle 1</span>
             </div>
 
-            <h2>Your Learning Progress</h2>
+            <h2>Exam Progress</h2>
 
-            <div id="progressText">0 / 0 questions completed</div>
+            <div id="progressText">
+                0 / 0 questions completed
+            </div>
 
             <div class="progress-track">
                 <div id="progressFill" class="progress-fill"></div>
             </div>
 
-        </div>
-
-        <div class="card">
-
-            <div id="questionNumber" class="question-number">
-                QUESTION
+            <div class="progress-caption">
+                Questions completed in this cycle
             </div>
 
-            <div id="questionText" class="question-text"></div>
+        </div>
+
+        <div class="card" id="questionCard">
+
+            <div class="timer-box">
+                <div>
+                    <div class="timer-label">TIME REMAINING</div>
+                    <div>One minute per question</div>
+                </div>
+
+                <div id="timer" class="timer">01:00</div>
+            </div>
+
+            <div id="questionNumber" class="question-number">
+                QUESTION 1 OF 20
+            </div>
+
+            <div id="questionText" class="question-text">
+                Loading question...
+            </div>
 
             <div id="optionsContainer" class="options"></div>
 
-            <div id="answerFeedback" class="hidden"></div>
-
-            <button id="submitAnswer">
+            <button id="submitAnswer" disabled>
                 SUBMIT ANSWER
             </button>
 
-            <button id="nextQuestion" class="secondary hidden">
-                NEXT QUESTION
-            </button>
+            <div id="examMessage" class="message hidden"></div>
 
-            <div id="examMessage" class="message"></div>
+        </div>
+
+        <div class="card hidden" id="resultCard">
+
+            <h2 style="text-align:center;">
+                EXAM COMPLETED
+            </h2>
+
+            <p class="description" style="text-align:center;">
+                You have completed all questions in this exam.
+            </p>
+
+            <div id="resultPercentage" class="result-score">
+                0%
+            </div>
+
+            <div class="result-details">
+
+                <div class="result-item">
+                    <strong id="resultCorrect">0</strong>
+                    <span>Correct answers</span>
+                </div>
+
+                <div class="result-item">
+                    <strong id="resultTotal">0</strong>
+                    <span>Total questions</span>
+                </div>
+
+                <div class="result-item">
+                    <strong id="resultWrong">0</strong>
+                    <span>Wrong / Unanswered</span>
+                </div>
+
+                <div class="result-item">
+                    <strong id="resultCycle">1</strong>
+                    <span>Cycle completed</span>
+                </div>
+
+            </div>
+
+            <div id="resultMessage" class="message success"></div>
 
         </div>
 
@@ -353,33 +464,42 @@ const cycleInfo = document.getElementById("cycleInfo");
 const progressText = document.getElementById("progressText");
 const progressFill = document.getElementById("progressFill");
 
+const timerElement = document.getElementById("timer");
 const questionNumber = document.getElementById("questionNumber");
 const questionText = document.getElementById("questionText");
 const optionsContainer = document.getElementById("optionsContainer");
 
 const submitAnswer = document.getElementById("submitAnswer");
-const nextQuestion = document.getElementById("nextQuestion");
-const answerFeedback = document.getElementById("answerFeedback");
 const examMessage = document.getElementById("examMessage");
+
+const questionCard = document.getElementById("questionCard");
+const resultCard = document.getElementById("resultCard");
+
 const logoutButton = document.getElementById("logoutButton");
 
 let token = null;
 let currentQuestion = null;
 let selectedAnswer = null;
-let answerSubmitted = false;
 let currentCycle = 1;
+
+let timerInterval = null;
+let questionDeadline = null;
+let loadingQuestion = false;
+let submittingAnswer = false;
+let examFinished = false;
 
 function showMessage(element, message, type = "error") {
     element.textContent = message;
     element.className = "message " + type;
-    element.style.display = "block";
 }
 
 function hideMessage(element) {
-    element.style.display = "none";
+    element.classList.add("hidden");
+    element.textContent = "";
 }
 
 async function apiRequest(body, authenticated = true) {
+
     const headers = {
         "Content-Type": "application/json"
     };
@@ -391,20 +511,115 @@ async function apiRequest(body, authenticated = true) {
     const response = await fetch(API_URL, {
         method: "POST",
         headers,
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
+        cache: "no-store"
     });
 
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok || !data.success) {
-        throw new Error(data.message || "Request failed.");
+        const error = new Error(
+            data.message || "Request failed."
+        );
+
+        error.status = response.status;
+        error.data = data;
+
+        throw error;
     }
 
     return data;
 }
 
-// STUDENT LOGIN
+function stopTimer() {
+    if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+    }
+}
+
+function formatTime(seconds) {
+    const safeSeconds = Math.max(0, seconds);
+
+    const minutes = Math.floor(safeSeconds / 60);
+    const remaining = safeSeconds % 60;
+
+    return (
+        String(minutes).padStart(2, "0") +
+        ":" +
+        String(remaining).padStart(2, "0")
+    );
+}
+
+function startTimer(deadlineAt) {
+
+    stopTimer();
+
+    questionDeadline = Date.parse(deadlineAt);
+
+    if (!Number.isFinite(questionDeadline)) {
+        showMessage(
+            examMessage,
+            "Unable to read the question timer. Please contact the administrator."
+        );
+        return;
+    }
+
+    function updateTimer() {
+
+        const remaining = Math.max(
+            0,
+            Math.ceil((questionDeadline - Date.now()) / 1000)
+        );
+
+        timerElement.textContent = formatTime(remaining);
+
+        timerElement.classList.toggle(
+            "warning",
+            remaining <= 10
+        );
+
+        if (remaining <= 0) {
+            stopTimer();
+            handleTimeExpired();
+        }
+    }
+
+    updateTimer();
+
+    timerInterval = setInterval(updateTimer, 250);
+}
+
+async function handleTimeExpired() {
+
+    if (
+        loadingQuestion ||
+        submittingAnswer ||
+        examFinished
+    ) {
+        return;
+    }
+
+    submittingAnswer = true;
+
+    submitAnswer.disabled = true;
+
+    showMessage(
+        examMessage,
+        "Time is over. Loading the next question...",
+        "success"
+    );
+
+    try {
+        await loadNextQuestion();
+    } finally {
+        submittingAnswer = false;
+    }
+}
+
+// LOGIN
 loginForm.addEventListener("submit", async function(event) {
+
     event.preventDefault();
 
     hideMessage(loginMessage);
@@ -413,6 +628,7 @@ loginForm.addEventListener("submit", async function(event) {
     loginButton.textContent = "PLEASE WAIT...";
 
     try {
+
         const result = await apiRequest({
             action: "login",
             code: studentCode.value.trim()
@@ -421,7 +637,10 @@ loginForm.addEventListener("submit", async function(event) {
         token = result.token;
 
         studentName.textContent = result.student.fullName;
-        currentCycle = Number(result.student.currentCycle) || 1;
+
+        currentCycle = Number(
+            result.student.currentCycle
+        ) || 1;
 
         loginSection.classList.add("hidden");
         examSection.classList.remove("hidden");
@@ -429,24 +648,36 @@ loginForm.addEventListener("submit", async function(event) {
         await loadNextQuestion();
 
     } catch (error) {
+
         showMessage(loginMessage, error.message);
+
     } finally {
+
         loginButton.disabled = false;
         loginButton.textContent = "START EXAM";
+
     }
+
 });
 
-// LOAD NEXT QUESTION
+// LOAD QUESTION
 async function loadNextQuestion() {
 
+    if (loadingQuestion || examFinished) return;
+
+    loadingQuestion = true;
+
+    stopTimer();
+
     submitAnswer.disabled = true;
-    nextQuestion.classList.add("hidden");
-    answerFeedback.classList.add("hidden");
 
     hideMessage(examMessage);
 
     questionText.textContent = "Loading question...";
     optionsContainer.innerHTML = "";
+
+    timerElement.textContent = "--:--";
+    timerElement.classList.remove("warning");
 
     try {
 
@@ -454,59 +685,95 @@ async function loadNextQuestion() {
             action: "next"
         });
 
-        currentQuestion = result.question;
-        currentCycle = Number(result.cycle);
+        if (result.examCompleted) {
+            showFinalResult(result.result);
+            return;
+        }
 
+        currentQuestion = result.question;
         selectedAnswer = null;
-        answerSubmitted = false;
+
+        currentCycle = Number(result.cycle) || 1;
 
         cycleInfo.textContent = "Cycle " + currentCycle;
 
+        const completed = Number(
+            result.progress.completed || 0
+        );
+
+        const total = Number(
+            result.totalQuestions ||
+            result.progress.total ||
+            0
+        );
+
         questionNumber.textContent =
-            "QUESTION " + (result.progress.completed + 1) +
-            " OF " + result.progress.total;
+            "QUESTION " +
+            result.questionNumber +
+            " OF " +
+            total;
 
         progressText.textContent =
-            result.progress.completed +
-            " / " + result.progress.total +
+            completed + " / " + total +
             " questions completed";
 
-        const percentage = result.progress.total
-            ? (result.progress.completed / result.progress.total) * 100
+        const percentage = total > 0
+            ? (completed / total) * 100
             : 0;
 
-        progressFill.style.width = percentage + "%";
-
-        if (result.cycleStarted) {
-            showMessage(
-                examMessage,
-                "Congratulations! You completed the previous cycle. A new cycle has started.",
-                "success"
-            );
-        }
+        progressFill.style.width =
+            Math.min(percentage, 100) + "%";
 
         questionText.textContent = currentQuestion.text;
 
         renderOptions(currentQuestion.options);
 
+        if (result.deadlineAt) {
+            startTimer(result.deadlineAt);
+        } else {
+            startTimer(
+                new Date(
+                    Date.now() +
+                    Number(result.remainingSeconds || 60) * 1000
+                ).toISOString()
+            );
+        }
+
         submitAnswer.disabled = false;
 
     } catch (error) {
 
-        questionText.textContent = "Unable to load question.";
+        stopTimer();
+
+        currentQuestion = null;
+
+        questionText.textContent =
+            "Unable to load question.";
 
         showMessage(examMessage, error.message);
 
+        submitAnswer.disabled = true;
+
+    } finally {
+
+        loadingQuestion = false;
+
     }
+
 }
 
-// DISPLAY OPTIONS
+// RENDER OPTIONS
 function renderOptions(options) {
 
     optionsContainer.innerHTML = "";
 
     if (!Array.isArray(options) || options.length === 0) {
-        showMessage(examMessage, "This question has no available options.");
+
+        showMessage(
+            examMessage,
+            "This question has no available options. Please contact the administrator."
+        );
+
         submitAnswer.disabled = true;
         return;
     }
@@ -527,17 +794,21 @@ function renderOptions(options) {
         label.className = "option";
 
         const radio = document.createElement("input");
+
         radio.type = "radio";
         radio.name = "answer";
         radio.value = value;
 
         const text = document.createElement("span");
+
         text.textContent =
-            String.fromCharCode(65 + index) + ". " + value;
+            String.fromCharCode(65 + index) +
+            ". " +
+            value;
 
         radio.addEventListener("change", function() {
 
-            if (answerSubmitted) return;
+            if (submittingAnswer || examFinished) return;
 
             selectedAnswer = value;
 
@@ -555,20 +826,24 @@ function renderOptions(options) {
         optionsContainer.appendChild(label);
 
     });
+
 }
 
 // SUBMIT ANSWER
 submitAnswer.addEventListener("click", async function() {
 
-    if (!currentQuestion || answerSubmitted) return;
-
-    if (!selectedAnswer) {
-        showMessage(examMessage, "Please select an answer first.");
+    if (
+        !currentQuestion ||
+        !selectedAnswer ||
+        submittingAnswer ||
+        examFinished
+    ) {
         return;
     }
 
+    submittingAnswer = true;
+
     submitAnswer.disabled = true;
-    submitAnswer.textContent = "CHECKING ANSWER...";
 
     try {
 
@@ -578,99 +853,125 @@ submitAnswer.addEventListener("click", async function() {
             selectedAnswer
         });
 
-        answerSubmitted = true;
+        stopTimer();
 
+        if (result.examCompleted) {
+            showFinalResult(result.result);
+            return;
+        }
+
+        // Lock this question and immediately move forward.
         document.querySelectorAll(
             'input[name="answer"]'
         ).forEach(input => {
             input.disabled = true;
         });
 
-        answerFeedback.className =
-            "feedback " + (result.correct ? "correct" : "wrong");
-
-        answerFeedback.classList.remove("hidden");
-
-        const heading = document.createElement("strong");
-        heading.textContent = result.correct
-            ? "Correct answer!"
-            : "Incorrect answer.";
-
-        const answerLine = document.createElement("p");
-        answerLine.textContent =
-            "Correct answer: " + result.correctAnswer;
-
-        const explanation = document.createElement("p");
-        explanation.textContent =
-            result.explanation || "No explanation is available.";
-
-        answerFeedback.replaceChildren(
-            heading,
-            answerLine,
-            explanation
-        );
-
-        progressText.textContent =
-            result.progress.completed +
-            " questions completed in this cycle";
-
-        const nextPercentage = (
-            result.progress.completed /
-            Math.max(result.progress.completed, 1)
-        ) * 100;
-
-        if (result.progress.completed > 0) {
-            progressFill.style.width =
-                Math.min(nextPercentage, 100) + "%";
-        }
-
-        submitAnswer.classList.add("hidden");
-        nextQuestion.classList.remove("hidden");
+        await loadNextQuestion();
 
     } catch (error) {
 
-        showMessage(examMessage, error.message);
+        if (error.data?.timeExpired) {
 
-        submitAnswer.disabled = false;
+            stopTimer();
+
+            await loadNextQuestion();
+
+        } else {
+
+            showMessage(examMessage, error.message);
+
+            if (
+                error.status === 409 &&
+                error.message.includes("active question")
+            ) {
+                await loadNextQuestion();
+            } else {
+                submitAnswer.disabled = false;
+            }
+
+        }
 
     } finally {
 
-        submitAnswer.textContent = "SUBMIT ANSWER";
+        submittingAnswer = false;
 
     }
 
 });
 
-// NEXT QUESTION
-nextQuestion.addEventListener("click", async function() {
+// FINAL RESULT
+function showFinalResult(result) {
 
-    nextQuestion.disabled = true;
-    nextQuestion.textContent = "LOADING...";
+    stopTimer();
 
-    submitAnswer.classList.remove("hidden");
+    examFinished = true;
 
-    try {
-        await loadNextQuestion();
-    } finally {
-        nextQuestion.disabled = false;
-        nextQuestion.textContent = "NEXT QUESTION";
-    }
+    currentQuestion = null;
 
-});
+    questionCard.classList.add("hidden");
+    resultCard.classList.remove("hidden");
+
+    const percentage = Number(result.percentage || 0);
+
+    document.getElementById("resultPercentage").textContent =
+        percentage.toFixed(percentage % 1 === 0 ? 0 : 2) + "%";
+
+    document.getElementById("resultCorrect").textContent =
+        result.correctAnswers;
+
+    document.getElementById("resultTotal").textContent =
+        result.totalQuestions;
+
+    document.getElementById("resultWrong").textContent =
+        result.wrongOrUnanswered;
+
+    document.getElementById("resultCycle").textContent =
+        result.cycle;
+
+    document.getElementById("resultMessage").textContent =
+        "Your exam has been completed. Your result has been calculated successfully.";
+
+    progressText.textContent =
+        result.totalQuestions +
+        " / " +
+        result.totalQuestions +
+        " questions completed";
+
+    progressFill.style.width = "100%";
+
+}
 
 // LOGOUT
 logoutButton.addEventListener("click", function() {
+
+    stopTimer();
 
     token = null;
     currentQuestion = null;
     selectedAnswer = null;
 
+    examFinished = false;
+    submittingAnswer = false;
+    loadingQuestion = false;
+
     examSection.classList.add("hidden");
     loginSection.classList.remove("hidden");
+
+    questionCard.classList.remove("hidden");
+    resultCard.classList.add("hidden");
 
     studentCode.value = "";
 
     progressFill.style.width = "0%";
+
+    progressText.textContent = "0 / 0 questions completed";
+
+    timerElement.textContent = "01:00";
+    timerElement.classList.remove("warning");
+
+    questionText.textContent = "";
+    optionsContainer.innerHTML = "";
 
     hideMessage(loginMessage);
     hideMessage(examMessage);
