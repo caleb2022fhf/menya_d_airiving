@@ -6,6 +6,10 @@ import {
     randomUUID
 } from "node:crypto";
 
+const MAX_QUESTIONS = 20;
+const QUESTION_SECONDS = 60;
+const SESSION_HOURS = 12;
+
 function getDatabase() {
     return createClient({
         url: process.env.TURSO_DATABASE_URL,
@@ -14,9 +18,7 @@ function getDatabase() {
 }
 
 function hash(value) {
-    return createHash("sha256")
-        .update(value)
-        .digest("hex");
+    return createHash("sha256").update(value).digest("hex");
 }
 
 function createToken() {
@@ -27,27 +29,22 @@ function normalize(value) {
     return String(value ?? "").trim().toLowerCase();
 }
 
-// FIX: Supports both JSON objects and JSON arrays.
 function parseOptions(value) {
     try {
         const parsed =
-            typeof value === "string"
-                ? JSON.parse(value)
-                : value;
+            typeof value === "string" ? JSON.parse(value) : value;
 
-        if (Array.isArray(parsed)) {
-            return parsed;
-        }
+        if (Array.isArray(parsed)) return parsed;
 
         if (parsed && typeof parsed === "object") {
-            return Object.entries(parsed).map(([key, value]) => {
+            return Object.entries(parsed).map(([key, item]) => {
                 const text =
-                    typeof value === "string"
-                        ? value
+                    typeof item === "string"
+                        ? item
                         : String(
-                            value?.text ??
-                            value?.value ??
-                            value?.label ??
+                            item?.text ??
+                            item?.value ??
+                            item?.label ??
                             ""
                         );
 
@@ -61,16 +58,13 @@ function parseOptions(value) {
         }
 
         return [];
-    } catch (error) {
-        console.error("Options parsing error:", error);
+    } catch {
         return [];
     }
 }
 
-function getOptionAliases(option) {
-    if (typeof option === "string") {
-        return [option];
-    }
+function optionAliases(option) {
+    if (typeof option === "string") return [option];
 
     return [
         option?.key,
@@ -86,18 +80,28 @@ function getCorrectOption(options, correctAnswer) {
     const correct = normalize(correctAnswer);
 
     return options.find(option =>
-        getOptionAliases(option).some(
+        optionAliases(option).some(
             value => normalize(value) === correct
         )
     ) || null;
 }
 
+function getOptionText(option) {
+    if (typeof option === "string") return option;
+
+    return String(
+        option?.value ??
+        option?.text ??
+        option?.label ??
+        option?.key ??
+        ""
+    );
+}
+
 async function getStudent(req, db) {
     const authorization = req.headers.authorization || "";
 
-    if (!authorization.startsWith("Bearer ")) {
-        return null;
-    }
+    if (!authorization.startsWith("Bearer ")) return null;
 
     const token = authorization.slice(7).trim();
 
@@ -118,10 +122,7 @@ async function getStudent(req, db) {
               AND s.is_active = 1
             LIMIT 1
         `,
-        args: [
-            hash(token),
-            new Date().toISOString()
-        ]
+        args: [hash(token), new Date().toISOString()]
     });
 
     return result.rows[0] || null;
@@ -166,7 +167,7 @@ async function loginStudent(db, code) {
     const token = createToken();
 
     const expiresAt = new Date(
-        Date.now() + 12 * 60 * 60 * 1000
+        Date.now() + SESSION_HOURS * 60 * 60 * 1000
     ).toISOString();
 
     await db.execute({
@@ -197,61 +198,57 @@ async function loginStudent(db, code) {
             student: {
                 id: student.id,
                 fullName: student.full_name,
-                currentCycle: Number(student.current_cycle)
+                currentCycle: Number(student.current_cycle) || 1
             }
         }
     };
 }
 
-async function getNextQuestion(db, student) {
-    const studentId = student.id;
-    let cycle = Number(student.current_cycle) || 1;
-
-    const totalResult = await db.execute(`
-        SELECT COUNT(*) AS total
-        FROM exam_questions
-        WHERE status = 'approved'
-    `);
-
-    const total = Number(totalResult.rows[0]?.total || 0);
-
-    if (total === 0) {
-        return {
-            status: 404,
-            body: {
-                success: false,
-                message: "No approved questions are available yet."
-            }
-        };
-    }
-
-    let questionResult = await db.execute({
+async function getActiveRun(db, studentId) {
+    const result = await db.execute({
         sql: `
-            SELECT
-                q.id,
-                q.question_text,
-                q.options_json,
-                q.source_page
-            FROM exam_questions q
-            WHERE q.status = 'approved'
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM exam_student_answers a
-                  WHERE a.student_id = ?
-                    AND a.question_id = q.id
-                    AND a.cycle_number = ?
-              )
-            ORDER BY RANDOM()
+            SELECT *
+            FROM student_exam_runs
+            WHERE student_id = ?
+              AND status = 'active'
+            ORDER BY started_at DESC
             LIMIT 1
         `,
-        args: [studentId, cycle]
+        args: [studentId]
     });
 
-    let cycleStarted = false;
+    return result.rows[0] || null;
+}
 
-    if (questionResult.rows.length === 0) {
+async function createExamRun(db, student) {
+    let cycle = Number(student.current_cycle) || 1;
+
+    async function findQuestions(cycleNumber) {
+        return db.execute({
+            sql: `
+                SELECT q.id
+                FROM exam_questions q
+                WHERE q.status = 'approved'
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM exam_student_answers a
+                      WHERE a.student_id = ?
+                        AND a.question_id = q.id
+                        AND a.cycle_number = ?
+                  )
+                ORDER BY RANDOM()
+                LIMIT ?
+            `,
+            args: [student.id, cycleNumber, MAX_QUESTIONS]
+        });
+    }
+
+    let questionsResult = await findQuestions(cycle);
+
+    // All approved questions in this cycle have been used.
+    // Start a new cycle.
+    if (questionsResult.rows.length === 0) {
         cycle += 1;
-        cycleStarted = true;
 
         await db.execute({
             sql: `
@@ -259,82 +256,316 @@ async function getNextQuestion(db, student) {
                 SET current_cycle = ?
                 WHERE id = ?
             `,
-            args: [cycle, studentId]
+            args: [cycle, student.id]
         });
 
-        questionResult = await db.execute({
+        questionsResult = await findQuestions(cycle);
+    }
+
+    const questions = questionsResult.rows;
+
+    if (questions.length === 0) {
+        return null;
+    }
+
+    const runId = randomUUID();
+
+    await db.execute({
+        sql: `
+            INSERT INTO student_exam_runs (
+                id,
+                student_id,
+                cycle_number,
+                total_questions,
+                current_position,
+                correct_count,
+                status,
+                started_at
+            )
+            VALUES (?, ?, ?, ?, 1, 0, 'active', ?)
+        `,
+        args: [
+            runId,
+            student.id,
+            cycle,
+            questions.length,
+            new Date().toISOString()
+        ]
+    });
+
+    for (let i = 0; i < questions.length; i++) {
+        await db.execute({
             sql: `
-                SELECT
+                INSERT INTO student_exam_run_questions (
                     id,
-                    question_text,
-                    options_json,
-                    source_page
-                FROM exam_questions
-                WHERE status = 'approved'
-                ORDER BY RANDOM()
-                LIMIT 1
-            `
+                    run_id,
+                    student_id,
+                    question_id,
+                    position,
+                    status
+                )
+                VALUES (?, ?, ?, ?, ?, 'pending')
+            `,
+            args: [
+                randomUUID(),
+                runId,
+                student.id,
+                questions[i].id,
+                i + 1
+            ]
         });
     }
 
-    const question = questionResult.rows[0];
+    return getActiveRun(db, student.id);
+}
 
-    if (!question) {
+async function markQuestionExpired(db, run, item) {
+    const now = new Date().toISOString();
+
+    await db.execute({
+        sql: `
+            UPDATE student_exam_run_questions
+            SET status = 'expired',
+                answered_at = ?
+            WHERE id = ?
+              AND status = 'active'
+        `,
+        args: [now, item.id]
+    });
+
+    // Record the question as used in this cycle.
+    // An unanswered question receives zero marks.
+    await db.execute({
+        sql: `
+            INSERT OR IGNORE INTO exam_student_answers (
+                id,
+                student_id,
+                question_id,
+                cycle_number,
+                selected_answer,
+                is_correct
+            )
+            VALUES (?, ?, ?, ?, NULL, 0)
+        `,
+        args: [
+            randomUUID(),
+            run.student_id,
+            item.question_id,
+            run.cycle_number
+        ]
+    });
+
+    await db.execute({
+        sql: `
+            UPDATE student_exam_runs
+            SET current_position = current_position + 1
+            WHERE id = ?
+              AND status = 'active'
+        `,
+        args: [run.id]
+    });
+}
+
+async function finishRun(db, run) {
+    const correct = Number(run.correct_count) || 0;
+    const total = Number(run.total_questions) || 0;
+
+    const percentage = total > 0
+        ? Number(((correct / total) * 100).toFixed(2))
+        : 0;
+
+    const finishedAt = new Date().toISOString();
+
+    await db.execute({
+        sql: `
+            UPDATE student_exam_runs
+            SET status = 'completed',
+                finished_at = ?
+            WHERE id = ?
+              AND status = 'active'
+        `,
+        args: [finishedAt, run.id]
+    });
+
+    return {
+        success: true,
+        examCompleted: true,
+        result: {
+            totalQuestions: total,
+            correctAnswers: correct,
+            wrongOrUnanswered: total - correct,
+            percentage,
+            cycle: Number(run.cycle_number)
+        },
+        message: "Exam completed successfully."
+    };
+}
+
+async function getNextQuestion(db, student) {
+    let run = await getActiveRun(db, student.id);
+
+    if (!run) {
+        run = await createExamRun(db, student);
+    }
+
+    if (!run) {
         return {
             status: 404,
             body: {
                 success: false,
-                message: "No question could be loaded."
+                message: "No approved questions are available."
             }
         };
     }
 
-    const options = parseOptions(question.options_json);
+    // Keep moving past expired questions.
+    // This loop also finishes the exam if necessary.
+    for (let attempt = 0; attempt <= MAX_QUESTIONS; attempt++) {
+        const position = Number(run.current_position);
+        const total = Number(run.total_questions);
 
-    if (options.length === 0) {
-        console.error(
-            "Question has no readable options:",
-            question.id,
-            question.options_json
-        );
+        if (position > total) {
+            return {
+                status: 200,
+                body: await finishRun(db, run)
+            };
+        }
 
+        const itemResult = await db.execute({
+            sql: `
+                SELECT
+                    rq.id,
+                    rq.question_id,
+                    rq.position,
+                    rq.started_at,
+                    rq.deadline_at,
+                    rq.status,
+                    q.question_text,
+                    q.options_json,
+                    q.source_page
+                FROM student_exam_run_questions rq
+                JOIN exam_questions q
+                    ON q.id = rq.question_id
+                WHERE rq.run_id = ?
+                  AND rq.position = ?
+                LIMIT 1
+            `,
+            args: [run.id, position]
+        });
+
+        const item = itemResult.rows[0];
+
+        if (!item) {
+            return {
+                status: 500,
+                body: {
+                    success: false,
+                    message: "Exam question could not be loaded."
+                }
+            };
+        }
+
+        if (item.status === "pending") {
+            const startedAt = new Date();
+            const deadlineAt = new Date(
+                startedAt.getTime() + QUESTION_SECONDS * 1000
+            );
+
+            await db.execute({
+                sql: `
+                    UPDATE student_exam_run_questions
+                    SET status = 'active',
+                        started_at = ?,
+                        deadline_at = ?
+                    WHERE id = ?
+                      AND status = 'pending'
+                `,
+                args: [
+                    startedAt.toISOString(),
+                    deadlineAt.toISOString(),
+                    item.id
+                ]
+            });
+
+            item.started_at = startedAt.toISOString();
+            item.deadline_at = deadlineAt.toISOString();
+            item.status = "active";
+        }
+
+        if (item.status === "active") {
+            const remainingMilliseconds =
+                Date.parse(item.deadline_at) - Date.now();
+
+            if (remainingMilliseconds <= 0) {
+                await markQuestionExpired(db, run, item);
+
+                run = await getActiveRun(db, student.id);
+
+                if (!run) break;
+
+                continue;
+            }
+
+            const options = parseOptions(item.options_json);
+
+            if (options.length === 0) {
+                return {
+                    status: 422,
+                    body: {
+                        success: false,
+                        message: "This question has no readable options. Please contact the administrator."
+                    }
+                };
+            }
+
+            return {
+                status: 200,
+                body: {
+                    success: true,
+                    examCompleted: false,
+                    cycle: Number(run.cycle_number),
+                    questionNumber: position,
+                    totalQuestions: total,
+                    progress: {
+                        completed: position - 1,
+                        total
+                    },
+                    remainingSeconds: Math.max(
+                        1,
+                        Math.ceil(remainingMilliseconds / 1000)
+                    ),
+                    deadlineAt: item.deadline_at,
+                    question: {
+                        id: item.question_id,
+                        text: item.question_text,
+                        options,
+                        sourcePage: item.source_page
+                    }
+                }
+            };
+        }
+
+        // If a previous request already advanced this item,
+        // reload the current run position.
+        run = await getActiveRun(db, student.id);
+
+        if (!run) break;
+    }
+
+    run = await getActiveRun(db, student.id);
+
+    if (run) {
         return {
-            status: 422,
-            body: {
-                success: false,
-                message: "This question has no readable options. Please contact the administrator."
-            }
+            status: 200,
+            body: await finishRun(db, run)
         };
     }
-
-    const progressResult = await db.execute({
-        sql: `
-            SELECT COUNT(*) AS completed
-            FROM exam_student_answers
-            WHERE student_id = ?
-              AND cycle_number = ?
-        `,
-        args: [studentId, cycle]
-    });
 
     return {
-        status: 200,
+        status: 500,
         body: {
-            success: true,
-            cycle,
-            cycleStarted,
-            progress: {
-                completed: Number(
-                    progressResult.rows[0]?.completed || 0
-                ),
-                total
-            },
-            question: {
-                id: question.id,
-                text: question.question_text,
-                options,
-                sourcePage: question.source_page
-            }
+            success: false,
+            message: "Unable to continue this exam."
         }
     };
 }
@@ -360,52 +591,76 @@ async function submitAnswer(db, student, body) {
         };
     }
 
-    const cycle = Number(student.current_cycle) || 1;
+    const run = await getActiveRun(db, student.id);
 
-    const questionResult = await db.execute({
+    if (!run) {
+        return {
+            status: 409,
+            body: {
+                success: false,
+                message: "There is no active exam."
+            }
+        };
+    }
+
+    const itemResult = await db.execute({
         sql: `
             SELECT
-                id,
-                options_json,
-                correct_answer,
-                explanation
-            FROM exam_questions
-            WHERE id = ?
-              AND status = 'approved'
+                rq.id,
+                rq.question_id,
+                rq.position,
+                rq.deadline_at,
+                rq.status,
+                q.options_json,
+                q.correct_answer
+            FROM student_exam_run_questions rq
+            JOIN exam_questions q
+                ON q.id = rq.question_id
+            WHERE rq.run_id = ?
+              AND rq.position = ?
             LIMIT 1
         `,
-        args: [questionId]
+        args: [run.id, Number(run.current_position)]
     });
 
-    const question = questionResult.rows[0];
+    const item = itemResult.rows[0];
 
-    if (!question) {
+    if (
+        !item ||
+        item.question_id !== questionId ||
+        item.status !== "active"
+    ) {
         return {
-            status: 404,
+            status: 409,
             body: {
                 success: false,
-                message: "Question not found."
+                message: "This is not the active question."
             }
         };
     }
 
-    const options = parseOptions(question.options_json);
+    // The server, not the browser, controls the deadline.
+    if (
+        !item.deadline_at ||
+        Date.parse(item.deadline_at) <= Date.now()
+    ) {
+        await markQuestionExpired(db, run, item);
 
-    if (options.length === 0) {
         return {
-            status: 422,
+            status: 409,
             body: {
                 success: false,
-                message: "Question options are not available."
+                timeExpired: true,
+                message: "Time is over. Moving to the next question."
             }
         };
     }
 
-    const answer = String(selectedAnswer).trim();
+    const options = parseOptions(item.options_json);
 
     const selectedOption = options.find(option =>
-        getOptionAliases(option).some(
-            value => normalize(value) === normalize(answer)
+        optionAliases(option).some(
+            value => normalize(value) === normalize(selectedAnswer)
         )
     );
 
@@ -419,43 +674,43 @@ async function submitAnswer(db, student, body) {
         };
     }
 
-    const previous = await db.execute({
-        sql: `
-            SELECT id
-            FROM exam_student_answers
-            WHERE student_id = ?
-              AND question_id = ?
-              AND cycle_number = ?
-            LIMIT 1
-        `,
-        args: [student.id, questionId, cycle]
-    });
-
-    if (previous.rows.length > 0) {
-        return {
-            status: 409,
-            body: {
-                success: false,
-                message: "You have already answered this question in this cycle."
-            }
-        };
-    }
-
     const correctOption = getCorrectOption(
         options,
-        question.correct_answer
+        item.correct_answer
     );
 
     const isCorrect = Boolean(
         correctOption &&
-        getOptionAliases(correctOption).some(
-            value => normalize(value) === normalize(answer)
+        optionAliases(correctOption).some(
+            value =>
+                normalize(value) === normalize(selectedAnswer)
         )
     );
 
+    const now = new Date().toISOString();
+    const answerText = getOptionText(selectedOption);
+
     await db.execute({
         sql: `
-            INSERT INTO exam_student_answers (
+            UPDATE student_exam_run_questions
+            SET status = 'answered',
+                answered_at = ?,
+                selected_answer = ?,
+                is_correct = ?
+            WHERE id = ?
+              AND status = 'active'
+        `,
+        args: [
+            now,
+            answerText,
+            isCorrect ? 1 : 0,
+            item.id
+        ]
+    });
+
+    await db.execute({
+        sql: `
+            INSERT OR IGNORE INTO exam_student_answers (
                 id,
                 student_id,
                 question_id,
@@ -469,43 +724,54 @@ async function submitAnswer(db, student, body) {
             randomUUID(),
             student.id,
             questionId,
-            cycle,
-            answer,
+            Number(run.cycle_number),
+            answerText,
             isCorrect ? 1 : 0
         ]
     });
 
-    const progressResult = await db.execute({
+    await db.execute({
         sql: `
-            SELECT
-                COUNT(*) AS completed,
-                SUM(is_correct) AS correct
-            FROM exam_student_answers
-            WHERE student_id = ?
-              AND cycle_number = ?
+            UPDATE student_exam_runs
+            SET current_position = current_position + 1,
+                correct_count = correct_count + ?
+            WHERE id = ?
+              AND status = 'active'
         `,
-        args: [student.id, cycle]
+        args: [isCorrect ? 1 : 0, run.id]
     });
 
-    const progress = progressResult.rows[0];
+    const updatedResult = await db.execute({
+        sql: `
+            SELECT *
+            FROM student_exam_runs
+            WHERE id = ?
+            LIMIT 1
+        `,
+        args: [run.id]
+    });
+
+    const updatedRun = updatedResult.rows[0];
+
+    if (
+        Number(updatedRun.current_position) >
+        Number(updatedRun.total_questions)
+    ) {
+        return {
+            status: 200,
+            body: await finishRun(db, updatedRun)
+        };
+    }
 
     return {
         status: 200,
         body: {
             success: true,
-            correct: isCorrect,
-            correctAnswer: correctOption
-                ? String(
-                    correctOption.text ??
-                    correctOption.value ??
-                    correctOption.label ??
-                    correctOption.key
-                )
-                : String(question.correct_answer || ""),
-            explanation: question.explanation || "",
+            examCompleted: false,
+            message: "Answer saved.",
             progress: {
-                completed: Number(progress.completed || 0),
-                correct: Number(progress.correct || 0)
+                completed: Number(updatedRun.current_position) - 1,
+                total: Number(updatedRun.total_questions)
             }
         }
     };
