@@ -1,0 +1,456 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080d18">
+<title>Student Management | MENYA DRIVING AI</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #080d18;
+    color: #eef5ff;
+    padding: 25px;
+}
+
+.container {
+    max-width: 1050px;
+    margin: auto;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 30px;
+}
+
+h1 {
+    color: #00c8ff;
+    font-size: 25px;
+}
+
+.subtitle {
+    color: #9aabc2;
+    margin-top: 8px;
+    font-size: 14px;
+}
+
+.panel {
+    background: #111b2d;
+    border: 1px solid #24344d;
+    border-radius: 14px;
+    padding: 24px;
+    margin-bottom: 22px;
+}
+
+.panel h2 {
+    font-size: 19px;
+    margin-bottom: 18px;
+}
+
+label {
+    display: block;
+    margin-bottom: 9px;
+    color: #b9c9df;
+    font-size: 14px;
+}
+
+input {
+    width: 100%;
+    padding: 14px;
+    border-radius: 8px;
+    border: 1px solid #344761;
+    background: #080d18;
+    color: white;
+    outline: none;
+    font-size: 15px;
+    margin-bottom: 15px;
+}
+
+input:focus {
+    border-color: #00c8ff;
+}
+
+button {
+    border: none;
+    border-radius: 8px;
+    padding: 12px 18px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.primary {
+    background: #00c8ff;
+    color: #06111c;
+}
+
+.secondary {
+    background: #263750;
+    color: white;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.message {
+    margin-top: 15px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.error {
+    color: #ff7777;
+}
+
+.success {
+    color: #4de0a1;
+}
+
+.code-box {
+    display: none;
+    margin-top: 20px;
+    padding: 20px;
+    border: 1px solid #00c8ff;
+    border-radius: 10px;
+    background: #0b2534;
+}
+
+.student-code {
+    font-size: 22px;
+    font-weight: bold;
+    color: #00c8ff;
+    letter-spacing: 1px;
+    margin: 14px 0;
+    overflow-wrap: anywhere;
+}
+
+.table-wrap {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 550px;
+}
+
+th, td {
+    text-align: left;
+    padding: 14px 12px;
+    border-bottom: 1px solid #263750;
+    font-size: 14px;
+}
+
+th {
+    color: #00c8ff;
+}
+
+.status {
+    color: #4de0a1;
+    font-weight: bold;
+}
+
+.inactive {
+    color: #ff7777;
+}
+
+.back-link {
+    color: #00c8ff;
+    text-decoration: none;
+    font-size: 14px;
+}
+
+.empty {
+    color: #9aabc2;
+    padding: 20px 0;
+}
+
+@media(max-width: 600px) {
+    body {
+        padding: 15px;
+    }
+
+    .panel {
+        padding: 17px;
+    }
+
+    h1 {
+        font-size: 21px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <header>
+        <div>
+            <h1>MENYA DRIVING AI</h1>
+            <p class="subtitle">Student Management System</p>
+        </div>
+
+        <a class="back-link" href="dashboard.html">
+            ← Back to Admin Dashboard
+        </a>
+    </header>
+
+    <section class="panel">
+        <h2>Create New Student</h2>
+
+        <form id="studentForm">
+            <label for="fullName">Student Full Name</label>
+
+            <input
+                id="fullName"
+                type="text"
+                placeholder="Enter student's full name"
+                minlength="2"
+                maxlength="100"
+                required
+            >
+
+            <button class="primary" id="createBtn" type="submit">
+                Create Student
+            </button>
+        </form>
+
+        <div id="message" class="message"></div>
+
+        <div id="codeBox" class="code-box">
+            <p class="success">Student created successfully!</p>
+
+            <p style="margin-top:12px;">Student name:</p>
+            <strong id="createdName"></strong>
+
+            <p style="margin-top:15px;">Student access code:</p>
+            <div class="student-code" id="createdCode"></div>
+
+            <button class="secondary" id="copyBtn" type="button">
+                Copy Student Code
+            </button>
+
+            <p class="subtitle" style="margin-top:14px;">
+                Give this code to the student and keep a secure record.
+                The original code cannot be displayed again after leaving this page.
+            </p>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Registered Students</h2>
+
+        <button class="secondary" id="refreshBtn" type="button">
+            Refresh Students
+        </button>
+
+        <div id="studentsMessage" class="message"></div>
+
+        <div class="table-wrap" style="margin-top:18px;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Student Name</th>
+                        <th>Code Ending</th>
+                        <th>Learning Cycle</th>
+                        <th>Status</th>
+                        <th>Date Created</th>
+                    </tr>
+                </thead>
+
+                <tbody id="studentsTable">
+                    <tr>
+                        <td colspan="5" class="empty">
+                            Loading students...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+</div>
+
+<script>
+const form = document.getElementById("studentForm");
+const createBtn = document.getElementById("createBtn");
+const message = document.getElementById("message");
+const codeBox = document.getElementById("codeBox");
+const studentsTable = document.getElementById("studentsTable");
+const studentsMessage = document.getElementById("studentsMessage");
+
+let latestStudentCode = "";
+
+async function loadStudents() {
+    studentsMessage.textContent = "Loading students...";
+
+    try {
+        const response = await fetch("/api/admin/students", {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store"
+        });
+
+        const data = await response.json();
+
+        if (response.status === 401) {
+            throw new Error("Admin session expired. Please log in again.");
+        }
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Could not load students.");
+        }
+
+        studentsMessage.textContent = "";
+
+        if (!data.students || data.students.length === 0) {
+            studentsTable.innerHTML = `
+                <tr>
+                    <td colspan="5" class="empty">
+                        No students registered yet.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        studentsTable.innerHTML = "";
+
+        data.students.forEach(student => {
+            const row = document.createElement("tr");
+
+            const name = document.createElement("td");
+            name.textContent = student.full_name;
+
+            const hint = document.createElement("td");
+            hint.textContent = "****" + (student.code_hint || "");
+
+            const cycle = document.createElement("td");
+            cycle.textContent = student.current_cycle;
+
+            const status = document.createElement("td");
+            status.textContent =
+                Number(student.is_active) === 1 ? "Active" : "Inactive";
+            status.className =
+                Number(student.is_active) === 1 ? "status" : "inactive";
+
+            const date = document.createElement("td");
+            date.textContent = student.created_at
+                ? new Date(student.created_at).toLocaleDateString()
+                : "-";
+
+            row.append(name, hint, cycle, status, date);
+            studentsTable.appendChild(row);
+        });
+
+    } catch (error) {
+        studentsMessage.textContent = error.message;
+        studentsMessage.className = "message error";
+
+        studentsTable.innerHTML = `
+            <tr>
+                <td colspan="5" class="empty">
+                    Could not load student list.
+                </td>
+            </tr>
+        `;
+    }
+}
+
+form.addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    const fullName = document.getElementById("fullName").value.trim();
+
+    if (fullName.length < 2) {
+        message.textContent = "Enter a valid student name.";
+        message.className = "message error";
+        return;
+    }
+
+    createBtn.disabled = true;
+    createBtn.textContent = "Creating...";
+    message.textContent = "";
+    codeBox.style.display = "none";
+    latestStudentCode = "";
+
+    try {
+        const response = await fetch("/api/admin/students", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ fullName })
+        });
+
+        const data = await response.json();
+
+        if (response.status === 401) {
+            throw new Error("Admin session expired. Please log in again.");
+        }
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Student creation failed.");
+        }
+
+        latestStudentCode = data.student.code;
+
+        document.getElementById("createdName").textContent =
+            data.student.fullName;
+
+        document.getElementById("createdCode").textContent =
+            latestStudentCode;
+
+        codeBox.style.display = "block";
+
+        message.textContent = "Student account created.";
+        message.className = "message success";
+
+        form.reset();
+        await loadStudents();
+
+    } catch (error) {
+        message.textContent = error.message;
+        message.className = "message error";
+    } finally {
+        createBtn.disabled = false;
+        createBtn.textContent = "Create Student";
+    }
+});
+
+document.getElementById("copyBtn").addEventListener("click", async function() {
+    if (!latestStudentCode) return;
+
+    try {
+        await navigator.clipboard.writeText(latestStudentCode);
+        this.textContent = "Copied!";
+    } catch {
+        message.textContent =
+            "Could not copy automatically. Select and copy the code manually.";
+        message.className = "message error";
+    }
+});
+
+document.getElementById("refreshBtn").addEventListener("click", loadStudents);
+
+loadStudents();
+</script>
+
+</body>
+</html>
