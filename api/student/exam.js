@@ -27,48 +27,69 @@ function normalize(value) {
     return String(value ?? "").trim().toLowerCase();
 }
 
+// FIX: Supports both JSON objects and JSON arrays.
 function parseOptions(value) {
     try {
-        const parsed = JSON.parse(value);
-        return Array.isArray(parsed) ? parsed : [];
-    } catch {
+        const parsed =
+            typeof value === "string"
+                ? JSON.parse(value)
+                : value;
+
+        if (Array.isArray(parsed)) {
+            return parsed;
+        }
+
+        if (parsed && typeof parsed === "object") {
+            return Object.entries(parsed).map(([key, value]) => {
+                const text =
+                    typeof value === "string"
+                        ? value
+                        : String(
+                            value?.text ??
+                            value?.value ??
+                            value?.label ??
+                            ""
+                        );
+
+                return {
+                    key,
+                    value: text,
+                    text,
+                    label: `${key}. ${text}`
+                };
+            });
+        }
+
+        return [];
+    } catch (error) {
+        console.error("Options parsing error:", error);
         return [];
     }
 }
 
-function getOptionValues(options) {
-    return options.map(option => {
-        if (typeof option === "string") {
-            return option;
-        }
+function getOptionAliases(option) {
+    if (typeof option === "string") {
+        return [option];
+    }
 
-        return String(
-            option?.value ??
-            option?.text ??
-            option?.label ??
-            option?.key ??
-            ""
-        );
-    });
+    return [
+        option?.key,
+        option?.value,
+        option?.text,
+        option?.label
+    ]
+        .filter(value => value !== undefined && value !== null)
+        .map(String);
 }
 
 function getCorrectOption(options, correctAnswer) {
     const correct = normalize(correctAnswer);
 
-    const index = options.findIndex(option => {
-        if (typeof option === "string") {
-            return normalize(option) === correct;
-        }
-
-        return [
-            option?.value,
-            option?.text,
-            option?.label,
-            option?.key
-        ].some(value => normalize(value) === correct);
-    });
-
-    return index >= 0 ? options[index] : correctAnswer;
+    return options.find(option =>
+        getOptionAliases(option).some(
+            value => normalize(value) === correct
+        )
+    ) || null;
 }
 
 async function getStudent(req, db) {
@@ -143,6 +164,7 @@ async function loginStudent(db, code) {
     }
 
     const token = createToken();
+
     const expiresAt = new Date(
         Date.now() + 12 * 60 * 60 * 1000
     ).toISOString();
@@ -267,6 +289,24 @@ async function getNextQuestion(db, student) {
         };
     }
 
+    const options = parseOptions(question.options_json);
+
+    if (options.length === 0) {
+        console.error(
+            "Question has no readable options:",
+            question.id,
+            question.options_json
+        );
+
+        return {
+            status: 422,
+            body: {
+                success: false,
+                message: "This question has no readable options. Please contact the administrator."
+            }
+        };
+    }
+
     const progressResult = await db.execute({
         sql: `
             SELECT COUNT(*) AS completed
@@ -292,7 +332,7 @@ async function getNextQuestion(db, student) {
             question: {
                 id: question.id,
                 text: question.question_text,
-                options: parseOptions(question.options_json),
+                options,
                 sourcePage: question.source_page
             }
         }
@@ -306,8 +346,10 @@ async function submitAnswer(db, student, body) {
     if (
         typeof questionId !== "string" ||
         !questionId.trim() ||
-        (typeof selectedAnswer !== "string" &&
-         typeof selectedAnswer !== "number")
+        (
+            typeof selectedAnswer !== "string" &&
+            typeof selectedAnswer !== "number"
+        )
     ) {
         return {
             status: 400,
@@ -348,13 +390,26 @@ async function submitAnswer(db, student, body) {
     }
 
     const options = parseOptions(question.options_json);
-    const allowedValues = getOptionValues(options);
+
+    if (options.length === 0) {
+        return {
+            status: 422,
+            body: {
+                success: false,
+                message: "Question options are not available."
+            }
+        };
+    }
 
     const answer = String(selectedAnswer).trim();
 
-    if (!allowedValues.some(
-        value => normalize(value) === normalize(answer)
-    )) {
+    const selectedOption = options.find(option =>
+        getOptionAliases(option).some(
+            value => normalize(value) === normalize(answer)
+        )
+    );
+
+    if (!selectedOption) {
         return {
             status: 400,
             body: {
@@ -391,18 +446,12 @@ async function submitAnswer(db, student, body) {
         question.correct_answer
     );
 
-    const isCorrect =
-        normalize(answer) === normalize(
-            typeof correctOption === "string"
-                ? correctOption
-                : (
-                    correctOption?.value ??
-                    correctOption?.text ??
-                    correctOption?.label ??
-                    correctOption?.key ??
-                    ""
-                )
-        );
+    const isCorrect = Boolean(
+        correctOption &&
+        getOptionAliases(correctOption).some(
+            value => normalize(value) === normalize(answer)
+        )
+    );
 
     await db.execute({
         sql: `
@@ -445,17 +494,14 @@ async function submitAnswer(db, student, body) {
         body: {
             success: true,
             correct: isCorrect,
-            correctAnswer: String(
-                typeof correctOption === "string"
-                    ? correctOption
-                    : (
-                        correctOption?.value ??
-                        correctOption?.text ??
-                        correctOption?.label ??
-                        correctOption?.key ??
-                        question.correct_answer
-                    )
-            ),
+            correctAnswer: correctOption
+                ? String(
+                    correctOption.text ??
+                    correctOption.value ??
+                    correctOption.label ??
+                    correctOption.key
+                )
+                : String(question.correct_answer || ""),
             explanation: question.explanation || "",
             progress: {
                 completed: Number(progress.completed || 0),
