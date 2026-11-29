@@ -1,1 +1,683 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080d18">
+<title>Student Exam | MENYA DRIVING AI</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    min-height: 100vh;
+    background: #080d18;
+    color: #f1f5f9;
+    font-family: Arial, sans-serif;
+    padding: 20px;
+}
+
+.container {
+    width: 100%;
+    max-width: 760px;
+    margin: 40px auto;
+}
+
+.header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.logo {
+    color: #00c8ff;
+    font-size: 27px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.subtitle {
+    color: #94a3b8;
+    margin-top: 8px;
+    font-size: 13px;
+    letter-spacing: 2px;
+}
+
+.card {
+    background: #111b2d;
+    border: 1px solid #26354c;
+    border-radius: 18px;
+    padding: 28px;
+    margin-bottom: 20px;
+}
+
+h2 {
+    margin-bottom: 12px;
+}
+
+.description {
+    color: #94a3b8;
+    line-height: 1.6;
+    margin-bottom: 22px;
+}
+
+input {
+    width: 100%;
+    padding: 16px;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    background: #080d18;
+    color: white;
+    font-size: 16px;
+    outline: none;
+    margin-bottom: 15px;
+}
+
+input:focus {
+    border-color: #00c8ff;
+}
+
+button {
+    border: none;
+    cursor: pointer;
+    padding: 15px 20px;
+    border-radius: 10px;
+    background: #00c8ff;
+    color: #06111d;
+    font-size: 15px;
+    font-weight: 800;
+    width: 100%;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.hidden {
+    display: none !important;
+}
+
+.message {
+    margin-top: 15px;
+    padding: 13px;
+    border-radius: 9px;
+    display: none;
+    line-height: 1.5;
+}
+
+.error {
+    background: #451b25;
+    color: #fecdd3;
+}
+
+.success {
+    background: #123b30;
+    color: #a7f3d0;
+}
+
+.student-info {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+    color: #94a3b8;
+    font-size: 14px;
+}
+
+.progress-track {
+    width: 100%;
+    height: 9px;
+    background: #26354c;
+    border-radius: 20px;
+    overflow: hidden;
+    margin: 15px 0 25px;
+}
+
+.progress-fill {
+    height: 100%;
+    width: 0%;
+    background: #00c8ff;
+    transition: width .3s;
+}
+
+.question-number {
+    color: #00c8ff;
+    font-size: 14px;
+    font-weight: bold;
+    margin-bottom: 14px;
+}
+
+.question-text {
+    font-size: 21px;
+    line-height: 1.6;
+    margin-bottom: 24px;
+    white-space: pre-wrap;
+}
+
+.options {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 22px;
+}
+
+.option {
+    background: #18263b;
+    border: 1px solid #334155;
+    border-radius: 11px;
+    padding: 16px;
+    cursor: pointer;
+    line-height: 1.5;
+}
+
+.option:hover {
+    border-color: #00c8ff;
+}
+
+.option.selected {
+    border-color: #00c8ff;
+    background: #10334a;
+}
+
+.option input {
+    width: auto;
+    margin: 0 10px 0 0;
+}
+
+.feedback {
+    padding: 16px;
+    border-radius: 10px;
+    margin-bottom: 18px;
+    line-height: 1.6;
+}
+
+.feedback.correct {
+    background: #123b30;
+    border: 1px solid #16845f;
+}
+
+.feedback.wrong {
+    background: #451b25;
+    border: 1px solid #a43b50;
+}
+
+.secondary {
+    background: #7865ff;
+    color: white;
+    margin-top: 10px;
+}
+
+.logout {
+    background: transparent;
+    border: 1px solid #475569;
+    color: #cbd5e1;
+    margin-top: 12px;
+}
+
+.footer {
+    text-align: center;
+    color: #64748b;
+    font-size: 12px;
+    margin-top: 25px;
+}
+
+@media(max-width: 500px) {
+    body {
+        padding: 12px;
+    }
+
+    .card {
+        padding: 20px;
+    }
+
+    .question-text {
+        font-size: 18px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <div class="logo">MENYA DRIVING AI</div>
+        <div class="subtitle">STUDENT EXAM PORTAL</div>
+    </div>
+
+    <!-- LOGIN -->
+    <section id="loginSection" class="card">
+
+        <h2>Student Login</h2>
+
+        <p class="description">
+            Enter the unique student code given to you by your administrator.
+        </p>
+
+        <form id="loginForm">
+
+            <input
+                id="studentCode"
+                type="text"
+                placeholder="MENYA-XXXXXX-XXXXXX"
+                autocomplete="off"
+                required
+            >
+
+            <button id="loginButton" type="submit">
+                START EXAM
+            </button>
+
+        </form>
+
+        <div id="loginMessage" class="message"></div>
+
+    </section>
+
+    <!-- EXAM -->
+    <section id="examSection" class="hidden">
+
+        <div class="card">
+
+            <div class="student-info">
+                <span id="studentName">Student</span>
+                <span id="cycleInfo">Cycle 1</span>
+            </div>
+
+            <h2>Your Learning Progress</h2>
+
+            <div id="progressText">0 / 0 questions completed</div>
+
+            <div class="progress-track">
+                <div id="progressFill" class="progress-fill"></div>
+            </div>
+
+        </div>
+
+        <div class="card">
+
+            <div id="questionNumber" class="question-number">
+                QUESTION
+            </div>
+
+            <div id="questionText" class="question-text"></div>
+
+            <div id="optionsContainer" class="options"></div>
+
+            <div id="answerFeedback" class="hidden"></div>
+
+            <button id="submitAnswer">
+                SUBMIT ANSWER
+            </button>
+
+            <button id="nextQuestion" class="secondary hidden">
+                NEXT QUESTION
+            </button>
+
+            <div id="examMessage" class="message"></div>
+
+        </div>
+
+        <button id="logoutButton" class="logout">
+            LOG OUT
+        </button>
+
+    </section>
+
+    <div class="footer">
+        © 2026 MENYA DRIVING AI. All rights reserved.
+    </div>
+
+</div>
+
+<script>
+const API_URL = "/api/student/exam";
+
+const loginSection = document.getElementById("loginSection");
+const examSection = document.getElementById("examSection");
+
+const loginForm = document.getElementById("loginForm");
+const loginButton = document.getElementById("loginButton");
+const studentCode = document.getElementById("studentCode");
+const loginMessage = document.getElementById("loginMessage");
+
+const studentName = document.getElementById("studentName");
+const cycleInfo = document.getElementById("cycleInfo");
+
+const progressText = document.getElementById("progressText");
+const progressFill = document.getElementById("progressFill");
+
+const questionNumber = document.getElementById("questionNumber");
+const questionText = document.getElementById("questionText");
+const optionsContainer = document.getElementById("optionsContainer");
+
+const submitAnswer = document.getElementById("submitAnswer");
+const nextQuestion = document.getElementById("nextQuestion");
+const answerFeedback = document.getElementById("answerFeedback");
+const examMessage = document.getElementById("examMessage");
+const logoutButton = document.getElementById("logoutButton");
+
+let token = null;
+let currentQuestion = null;
+let selectedAnswer = null;
+let answerSubmitted = false;
+let currentCycle = 1;
+
+function showMessage(element, message, type = "error") {
+    element.textContent = message;
+    element.className = "message " + type;
+    element.style.display = "block";
+}
+
+function hideMessage(element) {
+    element.style.display = "none";
+}
+
+async function apiRequest(body, authenticated = true) {
+    const headers = {
+        "Content-Type": "application/json"
+    };
+
+    if (authenticated && token) {
+        headers.Authorization = "Bearer " + token;
+    }
+
+    const response = await fetch(API_URL, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body)
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok || !data.success) {
+        throw new Error(data.message || "Request failed.");
+    }
+
+    return data;
+}
+
+// STUDENT LOGIN
+loginForm.addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    hideMessage(loginMessage);
+
+    loginButton.disabled = true;
+    loginButton.textContent = "PLEASE WAIT...";
+
+    try {
+        const result = await apiRequest({
+            action: "login",
+            code: studentCode.value.trim()
+        }, false);
+
+        token = result.token;
+
+        studentName.textContent = result.student.fullName;
+        currentCycle = Number(result.student.currentCycle) || 1;
+
+        loginSection.classList.add("hidden");
+        examSection.classList.remove("hidden");
+
+        await loadNextQuestion();
+
+    } catch (error) {
+        showMessage(loginMessage, error.message);
+    } finally {
+        loginButton.disabled = false;
+        loginButton.textContent = "START EXAM";
+    }
+});
+
+// LOAD NEXT QUESTION
+async function loadNextQuestion() {
+
+    submitAnswer.disabled = true;
+    nextQuestion.classList.add("hidden");
+    answerFeedback.classList.add("hidden");
+
+    hideMessage(examMessage);
+
+    questionText.textContent = "Loading question...";
+    optionsContainer.innerHTML = "";
+
+    try {
+
+        const result = await apiRequest({
+            action: "next"
+        });
+
+        currentQuestion = result.question;
+        currentCycle = Number(result.cycle);
+
+        selectedAnswer = null;
+        answerSubmitted = false;
+
+        cycleInfo.textContent = "Cycle " + currentCycle;
+
+        questionNumber.textContent =
+            "QUESTION " + (result.progress.completed + 1) +
+            " OF " + result.progress.total;
+
+        progressText.textContent =
+            result.progress.completed +
+            " / " + result.progress.total +
+            " questions completed";
+
+        const percentage = result.progress.total
+            ? (result.progress.completed / result.progress.total) * 100
+            : 0;
+
+        progressFill.style.width = percentage + "%";
+
+        if (result.cycleStarted) {
+            showMessage(
+                examMessage,
+                "Congratulations! You completed the previous cycle. A new cycle has started.",
+                "success"
+            );
+        }
+
+        questionText.textContent = currentQuestion.text;
+
+        renderOptions(currentQuestion.options);
+
+        submitAnswer.disabled = false;
+
+    } catch (error) {
+
+        questionText.textContent = "Unable to load question.";
+
+        showMessage(examMessage, error.message);
+
+    }
+}
+
+// DISPLAY OPTIONS
+function renderOptions(options) {
+
+    optionsContainer.innerHTML = "";
+
+    if (!Array.isArray(options) || options.length === 0) {
+        showMessage(examMessage, "This question has no available options.");
+        submitAnswer.disabled = true;
+        return;
+    }
+
+    options.forEach((option, index) => {
+
+        const value = typeof option === "string"
+            ? option
+            : String(
+                option?.value ??
+                option?.text ??
+                option?.label ??
+                option?.key ??
+                ""
+            );
+
+        const label = document.createElement("label");
+        label.className = "option";
+
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "answer";
+        radio.value = value;
+
+        const text = document.createElement("span");
+        text.textContent =
+            String.fromCharCode(65 + index) + ". " + value;
+
+        radio.addEventListener("change", function() {
+
+            if (answerSubmitted) return;
+
+            selectedAnswer = value;
+
+            document.querySelectorAll(".option").forEach(item => {
+                item.classList.remove("selected");
+            });
+
+            label.classList.add("selected");
+
+        });
+
+        label.appendChild(radio);
+        label.appendChild(text);
+
+        optionsContainer.appendChild(label);
+
+    });
+}
+
+// SUBMIT ANSWER
+submitAnswer.addEventListener("click", async function() {
+
+    if (!currentQuestion || answerSubmitted) return;
+
+    if (!selectedAnswer) {
+        showMessage(examMessage, "Please select an answer first.");
+        return;
+    }
+
+    submitAnswer.disabled = true;
+    submitAnswer.textContent = "CHECKING ANSWER...";
+
+    try {
+
+        const result = await apiRequest({
+            action: "answer",
+            questionId: currentQuestion.id,
+            selectedAnswer
+        });
+
+        answerSubmitted = true;
+
+        document.querySelectorAll(
+            'input[name="answer"]'
+        ).forEach(input => {
+            input.disabled = true;
+        });
+
+        answerFeedback.className =
+            "feedback " + (result.correct ? "correct" : "wrong");
+
+        answerFeedback.classList.remove("hidden");
+
+        const heading = document.createElement("strong");
+        heading.textContent = result.correct
+            ? "Correct answer!"
+            : "Incorrect answer.";
+
+        const answerLine = document.createElement("p");
+        answerLine.textContent =
+            "Correct answer: " + result.correctAnswer;
+
+        const explanation = document.createElement("p");
+        explanation.textContent =
+            result.explanation || "No explanation is available.";
+
+        answerFeedback.replaceChildren(
+            heading,
+            answerLine,
+            explanation
+        );
+
+        progressText.textContent =
+            result.progress.completed +
+            " questions completed in this cycle";
+
+        const nextPercentage = (
+            result.progress.completed /
+            Math.max(result.progress.completed, 1)
+        ) * 100;
+
+        if (result.progress.completed > 0) {
+            progressFill.style.width =
+                Math.min(nextPercentage, 100) + "%";
+        }
+
+        submitAnswer.classList.add("hidden");
+        nextQuestion.classList.remove("hidden");
+
+    } catch (error) {
+
+        showMessage(examMessage, error.message);
+
+        submitAnswer.disabled = false;
+
+    } finally {
+
+        submitAnswer.textContent = "SUBMIT ANSWER";
+
+    }
+
+});
+
+// NEXT QUESTION
+nextQuestion.addEventListener("click", async function() {
+
+    nextQuestion.disabled = true;
+    nextQuestion.textContent = "LOADING...";
+
+    submitAnswer.classList.remove("hidden");
+
+    try {
+        await loadNextQuestion();
+    } finally {
+        nextQuestion.disabled = false;
+        nextQuestion.textContent = "NEXT QUESTION";
+    }
+
+});
+
+// LOGOUT
+logoutButton.addEventListener("click", function() {
+
+    token = null;
+    currentQuestion = null;
+    selectedAnswer = null;
+
+    examSection.classList.add("hidden");
+    loginSection.classList.remove("hidden");
+
+    studentCode.value = "";
+
+    progressFill.style.width = "0%";
+
+    hideMessage(loginMessage);
+    hideMessage(examMessage);
+
+});
+
+</script>
+
+</body>
+</html>
