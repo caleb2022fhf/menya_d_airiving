@@ -43,23 +43,30 @@ main{width:90%;max-width:1100px;margin:40px auto}
 .secondary-btn{background:#26364d;color:#fff}
 .approve-btn{background:#00d49a;color:#06101b}
 .reject-btn{background:#7d2634;color:#fff}
-.question-card{margin-top:18px;padding:20px;border:1px solid #30425a;border-radius:12px;background:#080f1d}
-.question-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:15px}
-.question-top h3{font-size:16px;color:#00d4ff}
-.question-meta{font-size:12px;color:#9ba9bd;margin-top:5px}
+.question-card,.exam-card{margin-top:18px;padding:20px;border:1px solid #30425a;border-radius:12px;background:#080f1d}
+.question-top,.exam-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:15px}
+.question-top h3,.exam-top h3{font-size:16px;color:#00d4ff}
+.question-meta,.exam-meta{font-size:12px;color:#9ba9bd;margin-top:5px}
 .badge{padding:6px 10px;border-radius:20px;font-size:11px;font-weight:bold;text-transform:uppercase}
 .pending{background:#493b16;color:#ffd66b}
-.approved{background:#103f32;color:#65efb9}
-.rejected{background:#4b2029;color:#ff9ba8}
+.approved,.published{background:#103f32;color:#65efb9}
+.rejected,.closed{background:#4b2029;color:#ff9ba8}
+.draft{background:#26364d;color:#c4d5ef}
 .field{margin-top:14px}
 .field label{display:block;margin-bottom:7px;color:#aebbd0;font-size:13px}
 .field input,.field textarea,.field select{width:100%;padding:12px;background:#111a2b;color:#fff;border:1px solid #34445c;border-radius:8px;font-family:Arial,sans-serif;font-size:14px}
 .field textarea{min-height:85px;resize:vertical;line-height:1.5}
 .options-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.question-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
-.question-message{margin-top:12px;font-size:13px}
+.question-actions,.exam-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.question-message,.exam-message{margin-top:12px;font-size:13px}
 .empty-state{padding:25px;text-align:center;color:#9ba9bd;border:1px dashed #34445c;border-radius:10px;margin-top:15px}
-#reviewMessage{margin-top:12px}
+#reviewMessage,#examMessage{margin-top:12px}
+.exam-info{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}
+.exam-info div{padding:14px;background:#080f1d;border:1px solid #30425a;border-radius:9px}
+.exam-info strong{display:block;color:#00d4ff;font-size:20px;margin-bottom:5px}
+.exam-info span{color:#9ba9bd;font-size:12px}
+.exam-form{margin-top:20px;padding:18px;background:#080f1d;border:1px solid #30425a;border-radius:10px}
+.exam-form .primary-btn{margin-top:18px}
 @media(max-width:600px){
 header{padding:18px 5%}
 header h2{font-size:17px}
@@ -141,7 +148,6 @@ main{margin-top:30px}
 </select>
 
 <input type="search" id="questionSearch" placeholder="Search questions or PDF filename...">
-
 <button type="button" class="secondary-btn" id="refreshQuestions">↻ Refresh</button>
 </div>
 
@@ -149,6 +155,76 @@ main{margin-top:30px}
 <div id="questionList">
 <div class="empty-state">Loading questions...</div>
 </div>
+</section>
+
+<!-- EXAMINATION MANAGER -->
+
+<section class="section" id="examManager">
+
+<h2>📝 Examination Manager</h2>
+<p>Create examinations and publish them when at least 20 approved questions are available.</p>
+
+<div class="exam-info">
+<div>
+<strong id="approvedCount">—</strong>
+<span>Approved questions</span>
+</div>
+<div>
+<strong>20</strong>
+<span>Questions per examination</span>
+</div>
+<div>
+<strong>20 min</strong>
+<span>Total examination time</span>
+</div>
+<div>
+<strong>60 sec</strong>
+<span>Time per question</span>
+</div>
+</div>
+
+<form id="examForm" class="exam-form">
+
+<h3>Create New Examination</h3>
+
+<div class="field">
+<label for="examTitle">Examination title</label>
+<input
+type="text"
+id="examTitle"
+placeholder="Example: Rwanda Driving Theory Exam"
+maxlength="150"
+required
+>
+</div>
+
+<div class="field">
+<label for="examDescription">Description</label>
+<textarea
+id="examDescription"
+placeholder="Write a short description of this examination..."
+></textarea>
+</div>
+
+<button type="submit" id="createExamButton" class="primary-btn">
++ Create Examination
+</button>
+
+<p id="createExamMessage" role="status"></p>
+
+</form>
+
+<div class="review-toolbar">
+<h3 style="flex:1">Examinations</h3>
+<button type="button" class="secondary-btn" id="refreshExams">↻ Refresh</button>
+</div>
+
+<p id="examMessage" role="status"></p>
+
+<div id="examList">
+<div class="empty-state">Loading examinations...</div>
+</div>
+
 </section>
 
 <section class="section">
@@ -164,23 +240,32 @@ main{margin-top:30px}
 
 <script type="module">
 
-const loading = document.getElementById("loading");
-const dashboard = document.getElementById("dashboard");
+const loading=document.getElementById("loading");
+const dashboard=document.getElementById("dashboard");
 
-const form = document.getElementById("uploadForm");
-const fileInput = document.getElementById("pdfFile");
-const uploadButton = document.getElementById("uploadButton");
-const uploadMessage = document.getElementById("uploadMessage");
-const progress = document.getElementById("uploadProgress");
+const form=document.getElementById("uploadForm");
+const fileInput=document.getElementById("pdfFile");
+const uploadButton=document.getElementById("uploadButton");
+const uploadMessage=document.getElementById("uploadMessage");
+const progress=document.getElementById("uploadProgress");
 
-const questionList = document.getElementById("questionList");
-const statusFilter = document.getElementById("statusFilter");
-const questionSearch = document.getElementById("questionSearch");
-const reviewMessage = document.getElementById("reviewMessage");
-const refreshButton = document.getElementById("refreshQuestions");
+const questionList=document.getElementById("questionList");
+const statusFilter=document.getElementById("statusFilter");
+const questionSearch=document.getElementById("questionSearch");
+const reviewMessage=document.getElementById("reviewMessage");
+const refreshButton=document.getElementById("refreshQuestions");
 
-let authenticated = false;
-let questions = [];
+const examForm=document.getElementById("examForm");
+const examTitle=document.getElementById("examTitle");
+const examDescription=document.getElementById("examDescription");
+const createExamButton=document.getElementById("createExamButton");
+const createExamMessage=document.getElementById("createExamMessage");
+const approvedCount=document.getElementById("approvedCount");
+const examList=document.getElementById("examList");
+const examMessage=document.getElementById("examMessage");
+
+let authenticated=false;
+let questions=[];
 
 function showUploadMessage(text,type=""){
     uploadMessage.textContent=text;
@@ -192,8 +277,13 @@ function showReviewMessage(text,type=""){
     reviewMessage.className=type;
 }
 
+function showExamMessage(text,type=""){
+    examMessage.textContent=text;
+    examMessage.className=type;
+}
+
 function escapeHTML(value){
-    return String(value ?? "").replace(/[&<>"']/g,char=>({
+    return String(value??"").replace(/[&<>"']/g,char=>({
         "&":"&amp;",
         "<":"&lt;",
         ">":"&gt;",
@@ -214,7 +304,7 @@ async function checkAdminSession(){
 
         const data=await response.json();
 
-        if(!response.ok || !data.authenticated){
+        if(!response.ok||!data.authenticated){
             window.location.replace("/frontend/admin/index.html");
             return;
         }
@@ -223,7 +313,10 @@ async function checkAdminSession(){
         loading.style.display="none";
         dashboard.style.display="block";
 
-        await loadQuestions();
+        await Promise.all([
+            loadQuestions(),
+            loadExams()
+        ]);
 
     }catch(error){
         console.error("Admin session error:",error);
@@ -231,7 +324,7 @@ async function checkAdminSession(){
     }
 }
 
-// LOAD QUESTIONS FROM DATABASE
+// LOAD QUESTIONS
 
 async function loadQuestions(){
     if(!authenticated)return;
@@ -248,8 +341,8 @@ async function loadQuestions(){
 
         const data=await response.json();
 
-        if(!response.ok || !data.success){
-            throw new Error(data.message || "Could not load questions.");
+        if(!response.ok||!data.success){
+            throw new Error(data.message||"Could not load questions.");
         }
 
         questions=Array.isArray(data.questions)?data.questions:[];
@@ -260,11 +353,13 @@ async function loadQuestions(){
     }catch(error){
         console.error("Question loading error:",error);
         questionList.innerHTML="";
+
         const empty=document.createElement("div");
         empty.className="empty-state";
-        empty.textContent=error.message || "Unable to load questions.";
+        empty.textContent=error.message||"Unable to load questions.";
         questionList.appendChild(empty);
-        showReviewMessage(error.message || "Unable to load questions.","error-message");
+
+        showReviewMessage(error.message||"Unable to load questions.","error-message");
     }
 }
 
@@ -276,14 +371,14 @@ function renderQuestions(){
     const search=questionSearch.value.trim().toLowerCase();
 
     const filtered=questions.filter(q=>{
-        const statusMatch=filter==="all" || q.status===filter;
+        const statusMatch=filter==="all"||q.status===filter;
         const searchText=[
             q.question_text,
             q.filename,
             q.explanation
         ].join(" ").toLowerCase();
 
-        return statusMatch && searchText.includes(search);
+        return statusMatch&&searchText.includes(search);
     });
 
     questionList.innerHTML="";
@@ -305,15 +400,15 @@ function renderQuestions(){
         const status=["pending","approved","rejected"].includes(question.status)
             ?question.status:"pending";
 
-        const options=question.options || {};
+        const options=question.options||{};
 
         card.innerHTML=`
             <div class="question-top">
                 <div>
                     <h3>Question ${index+1}</h3>
                     <div class="question-meta">
-                        PDF: ${escapeHTML(question.filename || "Unknown document")}
-                        ${question.source_page ? " | Page "+escapeHTML(question.source_page):""}
+                        PDF: ${escapeHTML(question.filename||"Unknown document")}
+                        ${question.source_page?" | Page "+escapeHTML(question.source_page):""}
                     </div>
                 </div>
                 <span class="badge ${status}">${escapeHTML(status)}</span>
@@ -328,7 +423,7 @@ function renderQuestions(){
                 ${["A","B","C","D"].map(letter=>`
                     <div class="field">
                         <label>Option ${letter}</label>
-                        <textarea class="option-${letter}">${escapeHTML(options[letter] || "")}</textarea>
+                        <textarea class="option-${letter}">${escapeHTML(options[letter]||"")}</textarea>
                     </div>
                 `).join("")}
             </div>
@@ -347,7 +442,7 @@ function renderQuestions(){
 
             <div class="field">
                 <label>Explanation</label>
-                <textarea class="explanation" placeholder="Explain why this answer is correct...">${escapeHTML(question.explanation || "")}</textarea>
+                <textarea class="explanation" placeholder="Explain why this answer is correct...">${escapeHTML(question.explanation||"")}</textarea>
             </div>
 
             <div class="question-actions">
@@ -360,16 +455,16 @@ function renderQuestions(){
         `;
 
         const getValues=()=>{
-            const options={};
+            const optionValues={};
 
             ["A","B","C","D"].forEach(letter=>{
-                options[letter]=card.querySelector(".option-"+letter).value.trim();
+                optionValues[letter]=card.querySelector(".option-"+letter).value.trim();
             });
 
             return {
                 question_text:card.querySelector(".question-text").value.trim(),
-                options,
-                correct_answer:card.querySelector(".correct-answer").value || null,
+                options:optionValues,
+                correct_answer:card.querySelector(".correct-answer").value||null,
                 explanation:card.querySelector(".explanation").value.trim()
             };
         };
@@ -395,13 +490,13 @@ function renderQuestions(){
                     return;
                 }
 
-                if(action==="approve" && !values.correct_answer){
+                if(action==="approve"&&!values.correct_answer){
                     message.textContent="Select the correct answer before approving.";
                     message.className="question-message error-message";
                     return;
                 }
 
-                if(values.correct_answer && !values.options[values.correct_answer]){
+                if(values.correct_answer&&!values.options[values.correct_answer]){
                     message.textContent="The selected correct answer has no text.";
                     message.className="question-message error-message";
                     return;
@@ -413,23 +508,21 @@ function renderQuestions(){
             message.className="question-message";
 
             try{
-                const body={
-                    id:question.id,
-                    action,
-                    ...values
-                };
-
                 const response=await fetch("/api/admin/questions",{
                     method:"PATCH",
                     credentials:"same-origin",
                     headers:{"Content-Type":"application/json"},
-                    body:JSON.stringify(body)
+                    body:JSON.stringify({
+                        id:question.id,
+                        action,
+                        ...values
+                    })
                 });
 
                 const result=await response.json();
 
-                if(!response.ok || !result.success){
-                    throw new Error(result.message || "Could not update question.");
+                if(!response.ok||!result.success){
+                    throw new Error(result.message||"Could not update question.");
                 }
 
                 message.textContent=
@@ -440,10 +533,11 @@ function renderQuestions(){
                 message.className="question-message success-message";
 
                 await loadQuestions();
+                await loadExams();
 
             }catch(error){
                 console.error("Question update error:",error);
-                message.textContent=error.message || "An error occurred.";
+                message.textContent=error.message||"An error occurred.";
                 message.className="question-message error-message";
             }finally{
                 actionButtons.forEach(button=>button.disabled=false);
@@ -452,6 +546,7 @@ function renderQuestions(){
 
         card.querySelector(".save-btn").addEventListener("click",()=>sendAction("update"));
         card.querySelector(".approve-btn").addEventListener("click",()=>sendAction("approve"));
+
         card.querySelector(".reject-btn").addEventListener("click",()=>{
             if(confirm("Are you sure you want to reject this question?")){
                 sendAction("reject");
@@ -462,11 +557,207 @@ function renderQuestions(){
     });
 }
 
-// QUESTION FILTERS
-
 statusFilter.addEventListener("change",renderQuestions);
 questionSearch.addEventListener("input",renderQuestions);
 refreshButton.addEventListener("click",loadQuestions);
+
+// EXAMINATION API
+
+async function loadExams(){
+    if(!authenticated)return;
+
+    examList.innerHTML='<div class="empty-state">Loading examinations...</div>';
+    showExamMessage("Loading examinations...");
+
+    try{
+        const response=await fetch("/api/admin/exams",{
+            method:"GET",
+            credentials:"same-origin",
+            cache:"no-store"
+        });
+
+        const data=await response.json();
+
+        if(!response.ok||!data.success){
+            throw new Error(data.message||"Could not load examinations.");
+        }
+
+        approvedCount.textContent=Number(data.approvedQuestions||0);
+
+        renderExams(Array.isArray(data.exams)?data.exams:[]);
+
+        showExamMessage("Examinations loaded successfully.","success-message");
+
+    }catch(error){
+        console.error("Examination loading error:",error);
+
+        examList.innerHTML="";
+
+        const empty=document.createElement("div");
+        empty.className="empty-state";
+        empty.textContent=error.message||"Unable to load examinations.";
+        examList.appendChild(empty);
+
+        showExamMessage(error.message||"Unable to load examinations.","error-message");
+    }
+}
+
+// RENDER EXAMINATIONS
+
+function renderExams(exams){
+
+    examList.innerHTML="";
+
+    if(exams.length===0){
+        examList.innerHTML='<div class="empty-state">No examinations created yet. Create your first examination above.</div>';
+        return;
+    }
+
+    exams.forEach(exam=>{
+
+        const status=["draft","published","closed"].includes(exam.status)
+            ?exam.status:"draft";
+
+        const card=document.createElement("article");
+        card.className="exam-card";
+
+        card.innerHTML=`
+            <div class="exam-top">
+                <div>
+                    <h3>${escapeHTML(exam.title)}</h3>
+                    <div class="exam-meta">
+                        Created: ${escapeHTML(exam.created_at||"")}
+                    </div>
+                </div>
+                <span class="badge ${status}">${escapeHTML(status)}</span>
+            </div>
+
+            <p>${escapeHTML(exam.description||"No description provided.")}</p>
+
+            <div class="exam-meta" style="margin-top:12px">
+                Questions: ${escapeHTML(exam.questions_per_exam)}
+                &nbsp; | &nbsp;
+                Duration: ${escapeHTML(exam.duration_minutes)} minutes
+                &nbsp; | &nbsp;
+                Time per question: ${escapeHTML(exam.seconds_per_question)} seconds
+            </div>
+
+            <div class="exam-actions">
+                ${status==="draft"?'<button type="button" class="approve-btn publish-btn">Publish Examination</button>':""}
+            </div>
+
+            <p class="exam-message" role="status"></p>
+        `;
+
+        const publishButton=card.querySelector(".publish-btn");
+        const message=card.querySelector(".exam-message");
+
+        if(publishButton){
+            publishButton.addEventListener("click",async()=>{
+
+                const approved=Number(approvedCount.textContent||0);
+
+                if(approved<20){
+                    message.textContent=`You need at least 20 approved questions. Currently available: ${approved}.`;
+                    message.className="exam-message error-message";
+                    return;
+                }
+
+                if(!confirm(`Publish "${exam.title}"?`))return;
+
+                publishButton.disabled=true;
+                message.textContent="Publishing examination...";
+
+                try{
+                    const response=await fetch("/api/admin/exams",{
+                        method:"POST",
+                        credentials:"same-origin",
+                        headers:{"Content-Type":"application/json"},
+                        body:JSON.stringify({
+                            action:"publish",
+                            examId:exam.id
+                        })
+                    });
+
+                    const result=await response.json();
+
+                    if(!response.ok||!result.success){
+                        throw new Error(result.message||"Could not publish examination.");
+                    }
+
+                    message.textContent="Examination published successfully!";
+                    message.className="exam-message success-message";
+
+                    await loadExams();
+
+                }catch(error){
+                    console.error("Publish examination error:",error);
+                    message.textContent=error.message||"An error occurred.";
+                    message.className="exam-message error-message";
+                    publishButton.disabled=false;
+                }
+            });
+        }
+
+        examList.appendChild(card);
+    });
+}
+
+// CREATE EXAMINATION
+
+examForm.addEventListener("submit",async event=>{
+    event.preventDefault();
+
+    if(!authenticated)return;
+
+    const title=examTitle.value.trim();
+    const description=examDescription.value.trim();
+
+    if(!title){
+        createExamMessage.textContent="Please enter an examination title.";
+        createExamMessage.className="error-message";
+        return;
+    }
+
+    createExamButton.disabled=true;
+    createExamMessage.textContent="Creating examination...";
+    createExamMessage.className="";
+
+    try{
+        const response=await fetch("/api/admin/exams",{
+            method:"POST",
+            credentials:"same-origin",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({
+                action:"create",
+                title,
+                description
+            })
+        });
+
+        const result=await response.json();
+
+        if(!response.ok||!result.success){
+            throw new Error(result.message||"Could not create examination.");
+        }
+
+        createExamMessage.textContent="Examination created successfully! It is currently a draft.";
+        createExamMessage.className="success-message";
+
+        examForm.reset();
+
+        await loadExams();
+
+    }catch(error){
+        console.error("Create examination error:",error);
+        createExamMessage.textContent=error.message||"An error occurred.";
+        createExamMessage.className="error-message";
+    }finally{
+        createExamButton.disabled=false;
+    }
+});
+
+document.getElementById("refreshExams").addEventListener("click",loadExams);
 
 // PDF UPLOAD AND GEMINI PROCESSING
 
@@ -485,7 +776,7 @@ form.addEventListener("submit",async function(event){
         return;
     }
 
-    if(file.type!=="application/pdf" && !file.name.toLowerCase().endsWith(".pdf")){
+    if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){
         showUploadMessage("Only PDF files are allowed.","error-message");
         return;
     }
@@ -530,8 +821,8 @@ form.addEventListener("submit",async function(event){
 
         const result=await response.json();
 
-        if(!response.ok || !result.success){
-            throw new Error(result.message || "AI processing failed.");
+        if(!response.ok||!result.success){
+            throw new Error(result.message||"AI processing failed.");
         }
 
         showUploadMessage(
@@ -544,6 +835,7 @@ form.addEventListener("submit",async function(event){
         questionSearch.value="";
 
         await loadQuestions();
+        await loadExams();
 
         document.getElementById("questionReview").scrollIntoView({
             behavior:"smooth"
@@ -551,7 +843,7 @@ form.addEventListener("submit",async function(event){
 
     }catch(error){
         console.error("PDF upload or processing error:",error);
-        showUploadMessage("Error: "+(error.message || "Please try again."),"error-message");
+        showUploadMessage("Error: "+(error.message||"Please try again."),"error-message");
     }finally{
         uploadButton.disabled=false;
     }
