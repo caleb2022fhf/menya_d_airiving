@@ -347,7 +347,7 @@ export default async function handler(req, res) {
                         source_page,
                         status
                       )
-                      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`,
+                      VALUES (?, ?, ?, ?, ?, ?, ?, 'approved')`,
                 args: [
                     randomUUID(),
                     document.id,
@@ -375,10 +375,10 @@ export default async function handler(req, res) {
 
         return res.status(200).json({
             success: true,
-            message: "PDF processed successfully.",
+            message: "PDF processed successfully. All extracted questions are approved.",
             documentId: document.id,
             extractedQuestions: savedCount,
-            status: "pending_review"
+            status: "approved"
         });
 
     } catch (error) {
