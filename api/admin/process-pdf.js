@@ -1,6 +1,6 @@
 
 import { createClient } from "@libsql/client";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 function getDatabase() {
     return createClient({
@@ -23,6 +23,8 @@ async function verifyAdmin(req) {
         sessionCookie.substring("admin_session=".length)
     );
 
+    const { createHash } = await import("node:crypto");
+
     const tokenHash = createHash("sha256")
         .update(token)
         .digest("hex");
@@ -41,10 +43,6 @@ async function verifyAdmin(req) {
 
 async function uploadToGemini(pdfBuffer, filename) {
     const apiKey = process.env.GEMINI_API_KEY;
-
-    if (!apiKey) {
-        throw new Error("GEMINI_API_KEY is not configured.");
-    }
 
     const startResponse = await fetch(
         `https://generativelanguage.googleapis.com/upload/v1beta/files?key=${encodeURIComponent(apiKey)}`,
@@ -107,55 +105,64 @@ async function uploadToGemini(pdfBuffer, filename) {
     return uploadData.file;
 }
 
+function parseGeminiJSON(rawText) {
+    if (!rawText || typeof rawText !== "string") {
+        throw new Error("Gemini returned an empty response.");
+    }
+
+    let text = rawText.trim();
+
+    // Remove Markdown code fences if present.
+    text = text
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/\s*```$/, "")
+        .trim();
+
+    // Extract the JSON object if extra text surrounds it.
+    const firstBrace = text.indexOf("{");
+    const lastBrace = text.lastIndexOf("}");
+
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+        text = text.substring(firstBrace, lastBrace + 1);
+    }
+
+    try {
+        return JSON.parse(text);
+    } catch (error) {
+        throw new Error(
+            "Gemini returned incomplete or invalid JSON. " +
+            "Please try a smaller PDF. Details: " +
+            error.message
+        );
+    }
+}
+
 async function extractQuestions(geminiFile) {
     const apiKey = process.env.GEMINI_API_KEY;
 
     const prompt = `
-You are an expert assistant for Rwanda driving examination
-question documents.
+You are an expert assistant for Rwanda driving examination documents.
 
-Read the entire supplied PDF carefully.
+Read the supplied PDF carefully and extract genuine examination questions.
 
-Extract the actual driving examination questions found
-in the document.
+For every question provide:
+- Complete question text.
+- All available answer options.
+- Correct answer only when supported by the PDF.
+- Explanation based on the PDF.
+- Source page number.
 
-For every question return:
-
-1. The complete question text.
-2. All available answer options.
-3. The correct answer only when it is supported by the PDF.
-4. An explanation based on the PDF.
-5. The source page number.
-
-IMPORTANT RULES:
-
+IMPORTANT:
 - Do not invent questions.
-- Do not invent answer options.
+- Do not invent options.
 - Do not guess correct answers.
-- If the correct answer is not clear, use null.
-- Preserve the original meaning of the question.
-- Include questions written in Kinyarwanda, English or French.
+- Use null if the correct answer is not clear.
+- Preserve the original meaning.
+- Support Kinyarwanda, English and French.
 - Do not create duplicate questions.
 - Extract as many genuine questions as possible.
-
-Return ONLY valid JSON in this exact structure:
-
-{
-  "questions": [
-    {
-      "question": "Question text",
-      "options": {
-        "A": "Option A",
-        "B": "Option B",
-        "C": "Option C",
-        "D": "Option D"
-      },
-      "correct_answer": "A",
-      "explanation": "Explanation from the document",
-      "source_page": 1
-    }
-  ]
-}
+- Return ONLY JSON matching the required response schema.
 `;
 
     const response = await fetch(
@@ -182,7 +189,53 @@ Return ONLY valid JSON in this exact structure:
                 }],
                 generationConfig: {
                     temperature: 0.1,
-                    responseMimeType: "application/json"
+                    maxOutputTokens: 16384,
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            questions: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        question: {
+                                            type: "STRING"
+                                        },
+                                        options: {
+                                            type: "OBJECT",
+                                            properties: {
+                                                A: { type: "STRING" },
+                                                B: { type: "STRING" },
+                                                C: { type: "STRING" },
+                                                D: { type: "STRING" }
+                                            }
+                                        },
+                                        correct_answer: {
+                                            type: "STRING",
+                                            nullable: true
+                                        },
+                                        explanation: {
+                                            type: "STRING",
+                                            nullable: true
+                                        },
+                                        source_page: {
+                                            type: "INTEGER",
+                                            nullable: true
+                                        }
+                                    },
+                                    required: [
+                                        "question",
+                                        "options",
+                                        "correct_answer",
+                                        "explanation",
+                                        "source_page"
+                                    ]
+                                }
+                            }
+                        },
+                        required: ["questions"]
+                    }
                 }
             })
         }
@@ -197,24 +250,39 @@ Return ONLY valid JSON in this exact structure:
 
     const data = await response.json();
 
-    const text = data.candidates?.[0]?.content?.parts
+    const candidate = data.candidates?.[0];
+
+    if (!candidate) {
+        throw new Error(
+            "Gemini returned no candidate. " +
+            JSON.stringify(data.promptFeedback || {})
+        );
+    }
+
+    if (candidate.finishReason === "MAX_TOKENS") {
+        throw new Error(
+            "Gemini response was too long and was truncated. " +
+            "Please upload a smaller PDF or divide the document into parts."
+        );
+    }
+
+    const text = candidate.content?.parts
         ?.map(part => part.text || "")
         .join("");
 
     if (!text) {
-        throw new Error("Gemini returned an empty response.");
+        throw new Error(
+            "Gemini returned no question text. Finish reason: " +
+            (candidate.finishReason || "unknown")
+        );
     }
 
-    let parsed;
-
-    try {
-        parsed = JSON.parse(text);
-    } catch {
-        throw new Error("Gemini returned invalid JSON.");
-    }
+    const parsed = parseGeminiJSON(text);
 
     if (!Array.isArray(parsed.questions)) {
-        throw new Error("No questions array was returned.");
+        throw new Error(
+            "Gemini response does not contain a valid questions array."
+        );
     }
 
     return parsed.questions;
@@ -226,6 +294,9 @@ export default async function handler(req, res) {
             message: "Method not allowed."
         });
     }
+
+    let documentId = null;
+    let db = null;
 
     try {
         if (!await verifyAdmin(req)) {
@@ -253,7 +324,7 @@ export default async function handler(req, res) {
             });
         }
 
-        const db = getDatabase();
+        db = getDatabase();
 
         const documentResult = await db.execute({
             sql: `SELECT id, filename, blob_url
@@ -269,12 +340,13 @@ export default async function handler(req, res) {
         }
 
         const document = documentResult.rows[0];
+        documentId = document.id;
 
         await db.execute({
             sql: `UPDATE exam_documents
                   SET status = 'processing'
                   WHERE id = ?`,
-            args: [document.id]
+            args: [documentId]
         });
 
         const pdfResponse = await fetch(document.blob_url, {
@@ -312,7 +384,8 @@ export default async function handler(req, res) {
                 !item.question ||
                 typeof item.question !== "string" ||
                 !item.options ||
-                typeof item.options !== "object"
+                typeof item.options !== "object" ||
+                Array.isArray(item.options)
             ) {
                 continue;
             }
@@ -320,8 +393,12 @@ export default async function handler(req, res) {
             const options = {};
 
             for (const key of ["A", "B", "C", "D"]) {
-                if (item.options[key]) {
-                    options[key] = String(item.options[key]);
+                if (
+                    item.options[key] !== undefined &&
+                    item.options[key] !== null &&
+                    String(item.options[key]).trim()
+                ) {
+                    options[key] = String(item.options[key]).trim();
                 }
             }
 
@@ -350,7 +427,7 @@ export default async function handler(req, res) {
                       VALUES (?, ?, ?, ?, ?, ?, ?, 'approved')`,
                 args: [
                     randomUUID(),
-                    document.id,
+                    documentId,
                     item.question.trim(),
                     JSON.stringify(options),
                     answer,
@@ -370,19 +447,36 @@ export default async function handler(req, res) {
             sql: `UPDATE exam_documents
                   SET status = 'processed'
                   WHERE id = ?`,
-            args: [document.id]
+            args: [documentId]
         });
 
         return res.status(200).json({
             success: true,
-            message: "PDF processed successfully. All extracted questions are approved.",
-            documentId: document.id,
+            message:
+                "PDF processed successfully. All extracted questions are approved.",
+            documentId,
             extractedQuestions: savedCount,
             status: "approved"
         });
 
     } catch (error) {
         console.error("PDF processing error:", error);
+
+        if (db && documentId) {
+            try {
+                await db.execute({
+                    sql: `UPDATE exam_documents
+                          SET status = 'failed'
+                          WHERE id = ?`,
+                    args: [documentId]
+                });
+            } catch (updateError) {
+                console.error(
+                    "Could not update document status:",
+                    updateError
+                );
+            }
+        }
 
         return res.status(500).json({
             success: false,
