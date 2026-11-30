@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -114,16 +113,19 @@ main{margin-top:30px}
         <h3>PDF Documents</h3>
         <p>Upload driving examination PDFs and manage your question documents.</p>
     </div>
+
     <div class="card">
         <div class="icon">❓</div>
         <h3>Questions</h3>
-        <p>Review questions extracted from your PDF documents and approve them.</p>
+        <p>Questions extracted from PDFs are automatically approved and made available for examinations.</p>
     </div>
+
     <div class="card">
         <div class="icon">👨‍🎓</div>
         <h3>Students</h3>
         <p>Create student codes and manage examination access.</p>
     </div>
+
     <div class="card">
         <div class="icon">📝</div>
         <h3>Examinations</h3>
@@ -195,17 +197,20 @@ main{margin-top:30px}
     </form>
 </section>
 
-<!-- QUESTION REVIEW -->
+<!-- APPROVED QUESTIONS -->
 
 <section class="section" id="questionReview">
-    <h2>📚 PDF Question Bank — Admin Review</h2>
-    <p>Questions extracted by Gemini appear here. Review and correct them before approving them.</p>
+    <h2>📚 Approved Questions</h2>
+
+    <p>
+        Questions extracted by Gemini are automatically approved
+        and available for examinations. You can edit questions
+        and save changes below.
+    </p>
 
     <div class="review-toolbar">
         <select id="statusFilter" aria-label="Filter questions">
-            <option value="pending">Pending questions</option>
-            <option value="approved">Approved questions</option>
-            <option value="rejected">Rejected questions</option>
+            <option value="approved" selected>Approved questions</option>
             <option value="all">All questions</option>
         </select>
 
@@ -708,7 +713,7 @@ async function loadQuestions() {
     }
 }
 
-// RENDER QUESTIONS
+// RENDER APPROVED QUESTIONS
 
 function renderQuestions() {
     const filter = statusFilter.value;
@@ -761,7 +766,10 @@ function renderQuestions() {
                             : ""}
                     </div>
                 </div>
-                <span class="badge ${status}">${escapeHTML(status)}</span>
+
+                <span class="badge ${status}">
+                    ${escapeHTML(status)}
+                </span>
             </div>
 
             <div class="field">
@@ -780,8 +788,10 @@ function renderQuestions() {
 
             <div class="field">
                 <label>Correct answer</label>
+
                 <select class="correct-answer">
                     <option value="">Select correct answer</option>
+
                     ${["A", "B", "C", "D"].map(letter => `
                         <option value="${letter}"
                             ${question.correct_answer === letter ? "selected" : ""}>
@@ -793,14 +803,15 @@ function renderQuestions() {
 
             <div class="field">
                 <label>Explanation</label>
+
                 <textarea class="explanation"
                     placeholder="Explain why this answer is correct...">${escapeHTML(question.explanation || "")}</textarea>
             </div>
 
             <div class="question-actions">
-                <button type="button" class="secondary-btn save-btn">Save Changes</button>
-                <button type="button" class="approve-btn">✓ Approve Question</button>
-                <button type="button" class="reject-btn">✕ Reject Question</button>
+                <button type="button" class="secondary-btn save-btn">
+                    Save Changes
+                </button>
             </div>
 
             <p class="question-message" role="status"></p>
@@ -817,55 +828,51 @@ function renderQuestions() {
             return {
                 question_text:
                     card.querySelector(".question-text").value.trim(),
+
                 options: optionValues,
+
                 correct_answer:
                     card.querySelector(".correct-answer").value || null,
+
                 explanation:
                     card.querySelector(".explanation").value.trim()
             };
         };
 
-        const actionButtons = card.querySelectorAll("button");
+        const saveButton = card.querySelector(".save-btn");
         const message = card.querySelector(".question-message");
 
-        async function sendAction(action) {
+        saveButton.addEventListener("click", async () => {
             if (!authenticated) return;
 
             const values = getValues();
 
-            if (action !== "reject") {
-                if (!values.question_text) {
-                    message.textContent = "Question text is required.";
-                    message.className = "question-message error-message";
-                    return;
-                }
-
-                if (Object.values(values.options).filter(Boolean).length < 2) {
-                    message.textContent =
-                        "At least two answer options are required.";
-                    message.className = "question-message error-message";
-                    return;
-                }
-
-                if (action === "approve" && !values.correct_answer) {
-                    message.textContent =
-                        "Select the correct answer before approving.";
-                    message.className = "question-message error-message";
-                    return;
-                }
-
-                if (
-                    values.correct_answer &&
-                    !values.options[values.correct_answer]
-                ) {
-                    message.textContent =
-                        "The selected correct answer has no text.";
-                    message.className = "question-message error-message";
-                    return;
-                }
+            if (!values.question_text) {
+                message.textContent = "Question text is required.";
+                message.className = "question-message error-message";
+                return;
             }
 
-            actionButtons.forEach(button => button.disabled = true);
+            if (Object.values(values.options).filter(Boolean).length < 2) {
+                message.textContent =
+                    "At least two answer options are required.";
+
+                message.className = "question-message error-message";
+                return;
+            }
+
+            if (
+                values.correct_answer &&
+                !values.options[values.correct_answer]
+            ) {
+                message.textContent =
+                    "The selected correct answer has no text.";
+
+                message.className = "question-message error-message";
+                return;
+            }
+
+            saveButton.disabled = true;
             message.textContent = "Saving...";
             message.className = "question-message";
 
@@ -878,7 +885,7 @@ function renderQuestions() {
                     },
                     body: JSON.stringify({
                         id: question.id,
-                        action,
+                        action: "update",
                         ...values
                     })
                 });
@@ -886,43 +893,33 @@ function renderQuestions() {
                 const result = await response.json();
 
                 if (!response.ok || !result.success) {
-                    throw new Error(result.message || "Could not update question.");
+                    throw new Error(
+                        result.message || "Could not update question."
+                    );
                 }
 
                 message.textContent =
-                    action === "approve"
-                        ? "Question approved successfully!"
-                        : action === "reject"
-                            ? "Question rejected."
-                            : "Changes saved successfully.";
+                    "Changes saved successfully. The question remains approved.";
 
-                message.className = "question-message success-message";
+                message.className =
+                    "question-message success-message";
 
                 await loadQuestions();
                 await loadExams();
 
             } catch (error) {
                 console.error("Question update error:", error);
-                message.textContent = error.message || "An error occurred.";
-                message.className = "question-message error-message";
+
+                message.textContent =
+                    error.message || "An error occurred.";
+
+                message.className =
+                    "question-message error-message";
 
             } finally {
-                actionButtons.forEach(button => button.disabled = false);
+                saveButton.disabled = false;
             }
-        }
-
-        card.querySelector(".save-btn")
-            .addEventListener("click", () => sendAction("update"));
-
-        card.querySelector(".approve-btn")
-            .addEventListener("click", () => sendAction("approve"));
-
-        card.querySelector(".reject-btn")
-            .addEventListener("click", () => {
-                if (confirm("Are you sure you want to reject this question?")) {
-                    sendAction("reject");
-                }
-            });
+        });
 
         questionList.appendChild(card);
     });
@@ -1011,7 +1008,10 @@ function renderExams(exams) {
                         Created: ${escapeHTML(exam.created_at || "")}
                     </div>
                 </div>
-                <span class="badge ${status}">${escapeHTML(status)}</span>
+
+                <span class="badge ${status}">
+                    ${escapeHTML(status)}
+                </span>
             </div>
 
             <p>${escapeHTML(exam.description || "No description provided.")}</p>
@@ -1043,6 +1043,7 @@ function renderExams(exams) {
                 if (approved < 20) {
                     message.textContent =
                         `You need at least 20 approved questions. Currently available: ${approved}.`;
+
                     message.className = "exam-message error-message";
                     return;
                 }
@@ -1075,13 +1076,17 @@ function renderExams(exams) {
 
                     message.textContent =
                         "Examination published successfully!";
+
                     message.className = "exam-message success-message";
 
                     await loadExams();
 
                 } catch (error) {
                     console.error("Publish examination error:", error);
-                    message.textContent = error.message || "An error occurred.";
+
+                    message.textContent =
+                        error.message || "An error occurred.";
+
                     message.className = "exam-message error-message";
                     publishButton.disabled = false;
                 }
@@ -1105,6 +1110,7 @@ examForm.addEventListener("submit", async event => {
     if (!title) {
         createExamMessage.textContent =
             "Please enter an examination title.";
+
         createExamMessage.className = "error-message";
         return;
     }
@@ -1135,6 +1141,7 @@ examForm.addEventListener("submit", async event => {
 
         createExamMessage.textContent =
             "Examination created successfully! It is currently a draft.";
+
         createExamMessage.className = "success-message";
 
         examForm.reset();
@@ -1142,8 +1149,10 @@ examForm.addEventListener("submit", async event => {
 
     } catch (error) {
         console.error("Create examination error:", error);
+
         createExamMessage.textContent =
             error.message || "An error occurred.";
+
         createExamMessage.className = "error-message";
 
     } finally {
@@ -1213,6 +1222,7 @@ form.addEventListener("submit", async function(event) {
 
             onUploadProgress({ percentage }) {
                 progress.value = percentage;
+
                 showUploadMessage(
                     `Uploading PDF: ${Math.round(percentage)}%`
                 );
@@ -1243,12 +1253,12 @@ form.addEventListener("submit", async function(event) {
         }
 
         showUploadMessage(
-            `Success! Gemini extracted ${result.extractedQuestions} questions. All questions are waiting for Admin review.`,
+            `Success! Gemini extracted ${result.extractedQuestions} questions. All questions have been automatically approved and are available for examinations.`,
             "success-message"
         );
 
         fileInput.value = "";
-        statusFilter.value = "pending";
+        statusFilter.value = "approved";
         questionSearch.value = "";
 
         await loadQuestions();
