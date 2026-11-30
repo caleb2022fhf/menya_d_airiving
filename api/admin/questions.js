@@ -38,6 +38,7 @@ async function verifyAdmin(req) {
         });
 
         return result.rows.length > 0;
+
     } catch (error) {
         console.error("Admin verification error:", error);
         return false;
@@ -104,7 +105,7 @@ export default async function handler(req, res) {
             });
         }
 
-        // UPDATE, APPROVE OR REJECT
+        // UPDATE QUESTION
         if (req.method === "PATCH") {
             const {
                 id,
@@ -122,6 +123,16 @@ export default async function handler(req, res) {
                 });
             }
 
+            if (
+                action !== "update" &&
+                action !== "approve"
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Only question editing is supported. Approval is automatic."
+                });
+            }
+
             const existing = await db.execute({
                 sql: "SELECT id FROM exam_questions WHERE id = ?",
                 args: [id]
@@ -131,30 +142,6 @@ export default async function handler(req, res) {
                 return res.status(404).json({
                     success: false,
                     message: "Question not found."
-                });
-            }
-
-            if (action === "reject") {
-                await db.execute({
-                    sql: `UPDATE exam_questions
-                          SET status = 'rejected'
-                          WHERE id = ?`,
-                    args: [id]
-                });
-
-                return res.status(200).json({
-                    success: true,
-                    message: "Question rejected."
-                });
-            }
-
-            if (
-                action !== "update" &&
-                action !== "approve"
-            ) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Invalid action."
                 });
             }
 
@@ -208,26 +195,13 @@ export default async function handler(req, res) {
                 });
             }
 
-            if (
-                action === "approve" &&
-                answer === null
-            ) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Set the correct answer before approving."
-                });
-            }
-
-            const newStatus =
-                action === "approve" ? "approved" : "pending";
-
             await db.execute({
                 sql: `UPDATE exam_questions
                       SET question_text = ?,
                           options_json = ?,
                           correct_answer = ?,
                           explanation = ?,
-                          status = ?
+                          status = 'approved'
                       WHERE id = ?`,
                 args: [
                     question_text.trim(),
@@ -236,16 +210,14 @@ export default async function handler(req, res) {
                     typeof explanation === "string"
                         ? explanation.trim()
                         : null,
-                    newStatus,
                     id
                 ]
             });
 
             return res.status(200).json({
                 success: true,
-                message: action === "approve"
-                    ? "Question approved successfully."
-                    : "Question updated successfully."
+                message: "Question updated successfully and remains approved.",
+                status: "approved"
             });
         }
 
